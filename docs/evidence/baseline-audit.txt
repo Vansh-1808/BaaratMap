@@ -1,0 +1,5 @@
+T01 sample: seated 428 seats 433 / 440 hard 0 elders warm 39 / 43 families 68 / 75
+solve ms over 7 seeds: median 282 max 316
+T09 T7 made inaccessible: repair moved 105, hard 0; fresh solve moved 409
+T07 all draughty: hard 0 elders warm 0 / 43
+T04 no accessible: unseated 5 | first issue: 5 guest(s) could not be seated — the hall is short on seats. Add tables or raise capacity.

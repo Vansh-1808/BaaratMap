@@ -1,55 +1,58 @@
 /**
- * Shaadi Seating Solver — core optimisation engine.
+ * Shaadi Seating Solver — optimisation engine (v2).
  *
- * Model
- *  - Every attending guest is assigned to one table (or to a virtual "unseated" bucket
- *    if the hall simply does not have enough seats).
- *  - HARD rules (must never break): table capacity, wheelchair users only at accessible
- *    tables, "keep apart" pairs never at the same table.
- *  - SOFT rules (as good as possible): elders / "keep warm" guests away from draughty
- *    tables, VIPs and "near stage" requests near the stage, families and "together"
- *    pairs at the same table, and — when re-solving — don't move people who were
- *    already seated (so a last-minute RSVP does not reshuffle the whole hall).
+ * Objective tiers (weights are separated by orders of magnitude so a lower tier can never
+ * outweigh a higher one in practice):
+ *   1. Mandatory feasibility (HARD = 100 000): capacity, wheelchair spaces at VERIFIED accessible
+ *      tables, keep-apart, locks (pins), mandatory together / warm / near-stage rules.
+ *   2. Seat everyone (UNSEATED = 50 000 per guest) and declared comfort wishes (warm 600, stage 400).
+ *   3. Stability in repair mode (minDisruption: 250 per moved guest; maxComfort: 12).
+ *   4. Preferences: soft together/apart 300, families together (distance-aware), elders out of
+ *      draughty zones, VIPs near the stage.
  *
- * Algorithm
- *  1. Greedy start: hardest guests first (wheelchair, elders, big families), each placed
- *     at the table that adds the least cost.
- *  2. Simulated annealing with "move" and "swap" steps. Cost changes are computed
- *     incrementally (only the moved guest's neighbours are looked at), so 400+ guests
- *     solve in well under a second.
- *  3. Local-search polish, then a human-readable report of what could not be met.
+ * The search may pass through infeasible states. The final assignment is checked by the
+ * independent validator (shared/validate.ts); any guest involved in a remaining hard violation is
+ * unseated and re-placed, so the returned plan is always valid — possibly incomplete, and then
+ * the report says why.
  */
-import type {
-  Constraint,
-  Guest,
-  Issue,
-  SolveInput,
-  SolveResult,
-  Table,
-} from './types';
+import type { Constraint, Issue, SolveInput, SolveMode, SolveResult, Table } from './types';
+import { SOLVER_VERSION, priorityOf } from './types';
+import { activeRules, diagnose } from './diagnose';
+import { validateAssignment } from './validate';
+import { effectiveTables, isVerifiedAccessible, tableXY, wheelchairSpacesOf, CELL_W, generateHall as genHall } from './venue';
+import { attendingGuests as attending, familyKey, isWheelchair, seatUnitsOf } from './units';
+import { inputHash } from './hash';
 
-const HARD = 10_000;
-const UNSEATED_COST = 5_000; // cheaper than breaking a hard rule, still very expensive
+export const generateHall = genHall;
+export const attendingGuests = attending;
+
+const HARD = 100_000;
+const UNSEATED_COST = 50_000;
 
 const W = {
+  warmHardMiss: HARD,
+  warmSoftDraughty: 600,
+  warmSoftNormal: 150,
+  stageSoft: 400,
+  pinSoft: 200,
+  apartSoft: 300,
+  togetherSoft: 300,
   elderDraughty: 60,
   elderNormal: 15,
-  warmDraughty: 400, // explicit wishes typed by the family weigh much more than defaults
-  warmNormal: 120,
-  nearStage: 400,
   vipNotNearStage: 10,
-  together: 300,
-  familyPerGuest: 60, // spread over the family's pairs
-  moved: 12,
+  familyPerGuest: 60,
+  familyDistance: 0.25, // extra per table-width of distance between split family members
 };
+
+const MOVED: Record<SolveMode, number> = { fresh: 0, maxComfort: 12, minDisruption: 250 };
 
 interface Pair {
   j: number;
   w: number;
-  apart: boolean; // true: penalty if same table; false: penalty if different tables
+  apart: boolean; // true: penalty if same table; false: penalty if apart (scaled by distance)
+  dist: boolean; // scale the "apart" penalty by table distance
 }
 
-/** Small, fast, seeded PRNG so results are reproducible. */
 function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {
@@ -61,71 +64,84 @@ function mulberry32(seed: number) {
   };
 }
 
-export function attendingGuests(guests: Guest[], includeMaybe: boolean): Guest[] {
-  return guests.filter((g) => g.rsvp === 'yes' || (includeMaybe && g.rsvp === 'maybe'));
-}
-
 export function solve(input: SolveInput): SolveResult {
   const t0 = Date.now();
-  const { tables, settings } = input;
-  const guests = attendingGuests(input.guests, settings.includeMaybe);
+  const { settings } = input;
+  const mode: SolveMode = input.previous ? (settings.mode && settings.mode !== 'fresh' ? settings.mode : 'maxComfort') : 'fresh';
+  const deadline = t0 + Math.max(100, settings.maxMs ?? 8000);
+  const tables: Table[] = effectiveTables(input.tables, input.venue);
+  const guests = attending(input.guests, settings.includeMaybe);
+  const rules = activeRules(input);
+  const dx = diagnose(input);
   const n = guests.length;
   const m = tables.length;
-  const U = m; // index of the virtual "unseated" bucket
+  const U = m;
   const rand = mulberry32(settings.seed || 1);
 
   const gIndex = new Map(guests.map((g, i) => [g.id, i]));
   const tIndex = new Map(tables.map((t, i) => [t.id, i]));
-
-  const seats = guests.map((g) => (g.tags.includes('wheelchair') ? Math.max(1, settings.wheelchairSeats) : 1));
+  const seats = guests.map((g) => seatUnitsOf(g, settings));
+  const wheel = guests.map((g) => (isWheelchair(g) ? 1 : 0));
   const cap = tables.map((t) => Math.max(0, t.capacity));
+  const wcap = tables.map((t) => (isVerifiedAccessible(t) ? wheelchairSpacesOf(t) : 0));
   const maxTableCap = Math.max(1, ...cap);
 
-  // ---------- per-guest extra wishes from constraints ----------
-  const wantsWarm = new Array<boolean>(n).fill(false);
-  const wantsStage = new Array<boolean>(n).fill(false);
-  const pairs: Pair[][] = Array.from({ length: n }, () => []);
-  const activeConstraints: Constraint[] = [];
+  // table distance matrix in table-widths; unseated is "far"
+  const tdist = new Float32Array((m + 1) * (m + 1));
+  const xy = tables.map(tableXY);
+  for (let a = 0; a <= m; a++)
+    for (let b = 0; b <= m; b++)
+      tdist[a * (m + 1) + b] = a === U || b === U ? 4 : Math.min(4, Math.hypot(xy[a].x - xy[b].x, xy[a].y - xy[b].y) / CELL_W);
 
-  for (const c of input.constraints) {
-    if (c.type === 'warm' || c.type === 'nearStage') {
-      const i = gIndex.get(c.guest);
-      if (i === undefined) continue;
-      if (c.type === 'warm') wantsWarm[i] = true;
-      else wantsStage[i] = true;
-      activeConstraints.push(c);
+  // ---------- rules -> unary and pairwise terms ----------
+  const pairs: Pair[][] = Array.from({ length: n }, () => []);
+  const warmHard = new Array<boolean>(n).fill(false);
+  const warmSoft = new Array<boolean>(n).fill(false);
+  const stageHard = new Array<boolean>(n).fill(false);
+  const stageSoft = new Array<boolean>(n).fill(false);
+  const pinHard = new Map<number, Set<number>>();
+  const pinSoft = new Map<number, number>();
+  const addPair = (i: number, j: number, w: number, apart: boolean, d = false) => {
+    pairs[i].push({ j, w, apart, dist: d });
+    pairs[j].push({ j: i, w, apart, dist: d });
+  };
+  for (const c of rules as Constraint[]) {
+    const hard = priorityOf(c) === 'hard';
+    if (c.type === 'apart' || c.type === 'together') {
+      const i = gIndex.get(c.a)!;
+      const j = gIndex.get(c.b)!;
+      if (c.type === 'apart') addPair(i, j, hard ? HARD : W.apartSoft, true);
+      else addPair(i, j, hard ? HARD : W.togetherSoft, false);
     } else {
-      const i = gIndex.get(c.a);
-      const j = gIndex.get(c.b);
-      if (i === undefined || j === undefined || i === j) continue;
-      const apart = c.type === 'apart';
-      const w = apart ? HARD : W.together;
-      pairs[i].push({ j, w, apart });
-      pairs[j].push({ j: i, w, apart });
-      activeConstraints.push(c);
+      const i = gIndex.get(c.guest)!;
+      if (c.type === 'warm') (hard ? warmHard : warmSoft)[i] = true;
+      else if (c.type === 'nearStage') (hard ? stageHard : stageSoft)[i] = true;
+      else {
+        const t = tIndex.get(c.table);
+        if (hard) {
+          if (!pinHard.has(i)) pinHard.set(i, new Set());
+          if (t !== undefined) pinHard.get(i)!.add(t);
+        } else if (t !== undefined) pinSoft.set(i, t);
+      }
     }
   }
 
-  // ---------- families ----------
   const families = new Map<string, number[]>();
   guests.forEach((g, i) => {
-    const key = (g.family || `__solo_${g.id}`).trim().toLowerCase();
-    if (!families.has(key)) families.set(key, []);
-    families.get(key)!.push(i);
+    const k = familyKey(g);
+    if (!families.has(k)) families.set(k, []);
+    families.get(k)!.push(i);
   });
   if (settings.keepFamiliesTogether) {
     for (const members of families.values()) {
       if (members.length < 2) continue;
       const w = W.familyPerGuest / Math.min(members.length - 1, Math.max(1, maxTableCap - 1));
       for (let x = 0; x < members.length; x++)
-        for (let y = x + 1; y < members.length; y++) {
-          pairs[members[x]].push({ j: members[y], w, apart: false });
-          pairs[members[y]].push({ j: members[x], w, apart: false });
-        }
+        for (let y = x + 1; y < members.length; y++) addPair(members[x], members[y], w, false, true);
     }
   }
 
-  // ---------- unary cost matrix: guest i at table t ----------
+  // ---------- unary cost matrix ----------
   const prevIdx = new Int32Array(n).fill(-1);
   if (input.previous) {
     guests.forEach((g, i) => {
@@ -134,46 +150,60 @@ export function solve(input: SolveInput): SolveResult {
       if (ti !== undefined) prevIdx[i] = ti;
     });
   }
+  const movedW = MOVED[mode];
+  const wasSeated = (i: number) => !!input.previous && input.previous[guests[i].id] !== undefined;
 
   const unary = new Float64Array(n * (m + 1));
   for (let i = 0; i < n; i++) {
     const g = guests[i];
     const elder = g.tags.includes('elder');
-    const wheel = g.tags.includes('wheelchair');
     const vip = g.tags.includes('vip');
     for (let t = 0; t < m; t++) {
       const tb = tables[t];
       let c = 0;
-      if (wheel && !tb.accessible) c += HARD;
+      if (wheel[i] && !isVerifiedAccessible(tb)) c += HARD;
+      const pins = pinHard.get(i);
+      if (pins && !pins.has(t)) c += HARD;
+      if (pinSoft.has(i) && pinSoft.get(i) !== t) c += W.pinSoft;
+      if (warmHard[i] && tb.zone !== 'warm') c += HARD;
+      if (warmSoft[i]) c += tb.zone === 'draughty' ? W.warmSoftDraughty : tb.zone === 'normal' ? W.warmSoftNormal : 0;
+      if (stageHard[i] && !tb.nearStage) c += HARD;
+      if (stageSoft[i] && !tb.nearStage) c += W.stageSoft;
       if (elder) c += tb.zone === 'draughty' ? W.elderDraughty : tb.zone === 'normal' ? W.elderNormal : 0;
-      if (wantsWarm[i]) c += tb.zone === 'draughty' ? W.warmDraughty : tb.zone === 'normal' ? W.warmNormal : 0;
-      if (wantsStage[i] && !tb.nearStage) c += W.nearStage;
       if (vip && !tb.nearStage) c += W.vipNotNearStage;
-      if (prevIdx[i] >= 0 && prevIdx[i] !== t) c += W.moved;
+      if (movedW && wasSeated(i) && prevIdx[i] !== t) c += movedW;
       unary[i * (m + 1) + t] = c;
     }
-    unary[i * (m + 1) + U] = UNSEATED_COST + (prevIdx[i] >= 0 ? W.moved : 0);
+    unary[i * (m + 1) + U] = UNSEATED_COST + (movedW && wasSeated(i) ? movedW : 0);
   }
 
   // ---------- state ----------
   const a = new Int32Array(n).fill(U);
   const load = new Float64Array(m + 1);
-  const overflow = (t: number, l: number) => (t === U ? 0 : Math.max(0, l - cap[t]) * HARD);
+  const wload = new Float64Array(m + 1);
+  const over = (t: number, l: number, wl: number) =>
+    t === U ? 0 : (Math.max(0, l - cap[t]) + Math.max(0, wl - wcap[t])) * HARD;
+
+  function pairCost(p: Pair, ti: number, tj: number): number {
+    const same = ti !== U && ti === tj;
+    if (p.apart) return same ? p.w : 0;
+    if (same) return 0;
+    return p.dist ? p.w * (1 + W.familyDistance * tdist[ti * (m + 1) + tj]) : p.w;
+  }
 
   function moveDelta(i: number, to: number): number {
     const from = a[i];
     if (from === to) return 0;
     const s = seats[i];
+    const w = wheel[i];
     let d = unary[i * (m + 1) + to] - unary[i * (m + 1) + from];
-    if (from !== U) d += overflow(from, load[from] - s) - overflow(from, load[from]);
-    if (to !== U) d += overflow(to, load[to] + s) - overflow(to, load[to]);
+    if (from !== U) d += over(from, load[from] - s, wload[from] - w) - over(from, load[from], wload[from]);
+    if (to !== U) d += over(to, load[to] + s, wload[to] + w) - over(to, load[to], wload[to]);
     const list = pairs[i];
     for (let k = 0; k < list.length; k++) {
       const p = list[k];
       const tj = a[p.j];
-      const before = from !== U && tj === from ? 1 : 0;
-      const after = to !== U && tj === to ? 1 : 0;
-      d += p.apart ? p.w * (after - before) : p.w * (before - after);
+      d += pairCost(p, to, tj) - pairCost(p, from, tj);
     }
     return d;
   }
@@ -181,7 +211,9 @@ export function solve(input: SolveInput): SolveResult {
   function apply(i: number, to: number) {
     const from = a[i];
     load[from] -= seats[i];
+    wload[from] -= wheel[i];
     load[to] += seats[i];
+    wload[to] += wheel[i];
     a[i] = to;
   }
 
@@ -189,36 +221,28 @@ export function solve(input: SolveInput): SolveResult {
     let c = 0;
     for (let i = 0; i < n; i++) {
       c += unary[i * (m + 1) + a[i]];
-      for (const p of pairs[i]) {
-        if (p.j < i) continue;
-        const same = a[i] !== U && a[i] === a[p.j];
-        c += p.apart ? (same ? p.w : 0) : same ? 0 : p.w;
-      }
+      for (const p of pairs[i]) if (p.j > i) c += pairCost(p, a[i], a[p.j]);
     }
-    for (let t = 0; t < m; t++) c += overflow(t, load[t]);
+    for (let t = 0; t < m; t++) c += over(t, load[t], wload[t]);
     return c;
   }
 
+  const occupantsOf = (t: number) => {
+    const out: number[] = [];
+    for (let x = 0; x < n; x++) if (a[x] === t) out.push(x);
+    return out;
+  };
+
   // ---------- 1. initial placement ----------
-  // keep previous seats (repair mode)
   for (let i = 0; i < n; i++) if (prevIdx[i] >= 0) apply(i, prevIdx[i]);
 
-  const familySize = (i: number) =>
-    families.get((guests[i].family || `__solo_${guests[i].id}`).trim().toLowerCase())!.length;
-  const difficulty = (i: number) => {
-    const g = guests[i];
-    let d = 0;
-    if (g.tags.includes('wheelchair')) d += 1000;
-    if (pairs[i].some((p) => p.apart)) d += 500;
-    if (g.tags.includes('elder') || wantsWarm[i]) d += 200;
-    d += familySize(i);
-    return d;
-  };
+  const familySize = (i: number) => families.get(familyKey(guests[i]))!.length;
+  const difficulty = (i: number) =>
+    (wheel[i] ? 1000 : 0) + (pinHard.has(i) ? 900 : 0) + (pairs[i].some((p) => p.w >= HARD) ? 500 : 0) + (warmHard[i] || stageHard[i] ? 400 : 0) + (guests[i].tags.includes('elder') ? 200 : 0) + familySize(i);
   const order = Array.from({ length: n }, (_, i) => i)
     .filter((i) => a[i] === U)
-    .sort((x, y) => difficulty(y) - difficulty(x) || guests[x].family.localeCompare(guests[y].family));
-
-  for (const i of order) {
+    .sort((x, y) => difficulty(y) - difficulty(x) || guests[x].family.localeCompare(guests[y].family) || x - y);
+  const placeBest = (i: number) => {
     let best = U;
     let bestD = 0;
     for (let t = 0; t < m; t++) {
@@ -229,44 +253,47 @@ export function solve(input: SolveInput): SolveResult {
       }
     }
     if (best !== U) apply(i, best);
-  }
+  };
+  for (const i of order) placeBest(i);
 
   // ---------- 2. simulated annealing ----------
   let cost = totalCost();
   let bestCost = cost;
   let bestA = Int32Array.from(a);
+  let iterations = 0;
+  let timedOut = false;
 
-  const maxCapacity = Math.max(0, ...cap);
-  const blockFamilies = settings.keepFamiliesTogether
-    ? [...families.values()].filter((f) => f.length >= 2 && maxCapacity > 1)
-    : [];
+  const blockFamilies = settings.keepFamiliesTogether ? [...families.values()].filter((f) => f.length >= 2 && maxTableCap > 1) : [];
+  const effortScale = mode === 'minDisruption' ? 0.5 : 1;
+  const T0 = mode === 'minDisruption' ? 8 : 60;
+  const T1 = 0.3;
 
   if (n > 1 && m > 0) {
-    const iters = Math.round(Math.max(30_000, n * 700) * Math.max(0.1, settings.effort));
-    const T0 = 60;
-    const T1 = 0.3;
+    const iters = Math.round(Math.max(30_000, n * 700) * Math.max(0.1, settings.effort) * effortScale);
     for (let it = 0; it < iters; it++) {
+      if ((it & 1023) === 0 && Date.now() > deadline) {
+        timedOut = true;
+        break;
+      }
+      iterations++;
       const T = T0 * Math.pow(T1 / T0, it / iters);
       const i = Math.floor(rand() * n);
       const r0 = rand();
       if (blockFamilies.length && r0 < 0.08) {
-        // family block move: bring a whole family to one table, swapping out others
         const fam = blockFamilies[Math.floor(rand() * blockFamilies.length)];
         const target = rand() < 0.5 ? a[fam[Math.floor(rand() * fam.length)]] : Math.floor(rand() * m);
         if (target === U) continue;
         const famSet = new Set(fam);
         const atTarget = fam.filter((x) => a[x] === target).length;
         const movers = fam.filter((x) => a[x] !== target);
-        // big families: only pull in as many as fit at the target table
         for (let k = movers.length - 1; k > 0; k--) {
           const r = Math.floor(rand() * (k + 1));
           [movers[k], movers[r]] = [movers[r], movers[k]];
         }
         movers.length = Math.min(movers.length, Math.max(0, cap[target] - atTarget));
         if (!movers.length) continue;
-        const occupants: number[] = [];
-        for (let x = 0; x < n; x++) if (a[x] === target && !famSet.has(x)) occupants.push(x);
-        const log: Array<[number, number]> = []; // [guest, previousTable]
+        const occupants = occupantsOf(target).filter((x) => !famSet.has(x));
+        const log: Array<[number, number]> = [];
         let d = 0;
         for (const mv of movers) {
           const from = a[mv];
@@ -274,20 +301,15 @@ export function solve(input: SolveInput): SolveResult {
           log.push([mv, from]);
           apply(mv, target);
           if (load[target] > cap[target] && occupants.length) {
-            const k = Math.floor(rand() * occupants.length);
-            const out = occupants.splice(k, 1)[0];
+            const out = occupants.splice(Math.floor(rand() * occupants.length), 1)[0];
             d += moveDelta(out, from);
             log.push([out, target]);
             apply(out, from);
           }
         }
-        if (d <= 0 || rand() < Math.exp(-d / T)) {
-          cost += d;
-        } else {
-          for (let k = log.length - 1; k >= 0; k--) apply(log[k][0], log[k][1]);
-        }
+        if (d <= 0 || rand() < Math.exp(-d / T)) cost += d;
+        else for (let k = log.length - 1; k >= 0; k--) apply(log[k][0], log[k][1]);
       } else if (r0 < 0.55) {
-        // move
         const to = rand() < 0.01 ? U : Math.floor(rand() * m);
         const d = moveDelta(i, to);
         if (d <= 0 || rand() < Math.exp(-d / T)) {
@@ -295,7 +317,6 @@ export function solve(input: SolveInput): SolveResult {
           cost += d;
         }
       } else {
-        // swap with someone at a different table
         const j = Math.floor(rand() * n);
         const ti = a[i];
         const tj = a[j];
@@ -305,9 +326,8 @@ export function solve(input: SolveInput): SolveResult {
         const d2 = moveDelta(j, ti);
         apply(j, ti);
         const d = d1 + d2;
-        if (d <= 0 || rand() < Math.exp(-d / T)) {
-          cost += d;
-        } else {
+        if (d <= 0 || rand() < Math.exp(-d / T)) cost += d;
+        else {
           apply(j, tj);
           apply(i, ti);
         }
@@ -317,24 +337,17 @@ export function solve(input: SolveInput): SolveResult {
         bestA = Int32Array.from(a);
       }
     }
-    // restore best
     load.fill(0);
+    wload.fill(0);
     for (let i = 0; i < n; i++) {
       a[i] = bestA[i];
       load[a[i]] += seats[i];
+      wload[a[i]] += wheel[i];
     }
   }
 
-  // ---------- 3. local-search polish ----------
-  // "Move with eviction": put guest i at table t; if t overflows, send the
-  // cheapest-to-move occupants back to i's old table. Handles wheelchair users
-  // (2 seats) and full tables, which plain moves/swaps cannot.
-  const occupantsOf = (t: number) => {
-    const out: number[] = [];
-    for (let x = 0; x < n; x++) if (a[x] === t) out.push(x);
-    return out;
-  };
-  function tryEvictMove(i: number, t: number): boolean {
+  // ---------- 3. local-search polish (move, evict, regroup) ----------
+  function tryEvictMove(i: number, t: number, keep?: Set<number>): boolean {
     const from = a[i];
     if (from === t || t === U) return false;
     const log: Array<[number, number]> = [];
@@ -342,11 +355,12 @@ export function solve(input: SolveInput): SolveResult {
     log.push([i, from]);
     apply(i, t);
     let guard = 0;
-    while (load[t] > cap[t] && guard++ < 4) {
+    while ((load[t] > cap[t] || wload[t] > wcap[t]) && guard++ < 4) {
       let bestJ = -1;
       let bestD = Infinity;
       for (const j of occupantsOf(t)) {
-        if (j === i) continue;
+        if (j === i || keep?.has(j)) continue;
+        if (wload[t] > wcap[t] && !wheel[j] && load[t] <= cap[t]) continue;
         const dj = moveDelta(j, from);
         if (dj < bestD) {
           bestD = dj;
@@ -363,7 +377,7 @@ export function solve(input: SolveInput): SolveResult {
     return false;
   }
 
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < 4 && Date.now() <= deadline + 2000; round++) {
     let improved = false;
     for (let i = 0; i < n; i++) {
       let best = a[i];
@@ -380,11 +394,10 @@ export function solve(input: SolveInput): SolveResult {
         improved = true;
       }
     }
-    // eviction moves for guests who are still unhappy where they sit
     for (let i = 0; i < n; i++) {
       const here = unary[i * (m + 1) + a[i]];
       const lonely = pairs[i].some((p) => !p.apart && a[p.j] !== a[i]);
-      if (here <= 0 && !lonely) continue;
+      if (here <= (movedW && prevIdx[i] >= 0 && a[i] !== prevIdx[i] ? movedW : 0) && !lonely && a[i] !== U) continue;
       for (let t = 0; t < m; t++) {
         if (unary[i * (m + 1) + t] >= HARD) continue;
         if (tryEvictMove(i, t)) {
@@ -393,7 +406,6 @@ export function solve(input: SolveInput): SolveResult {
         }
       }
     }
-    // regroup split families: try moving the whole family to each table (with evictions)
     for (const fam of blockFamilies) {
       if (fam.length > maxTableCap) continue;
       if (new Set(fam.map((x) => a[x])).size <= 1) continue;
@@ -408,7 +420,7 @@ export function solve(input: SolveInput): SolveResult {
           log.push([x, from]);
           apply(x, t);
           let guard = 0;
-          while (load[t] > cap[t] && guard++ < 4) {
+          while ((load[t] > cap[t] || wload[t] > wcap[t]) && guard++ < 4) {
             let bestJ = -1;
             let bestD = Infinity;
             for (const j of occupantsOf(t)) {
@@ -434,159 +446,131 @@ export function solve(input: SolveInput): SolveResult {
     }
     if (!improved) break;
   }
-  cost = totalCost();
 
-  // ---------- report ----------
-  const assignment: Record<string, string> = {};
-  const unseated: string[] = [];
-  for (let i = 0; i < n; i++) {
-    if (a[i] === U) unseated.push(guests[i].id);
-    else assignment[guests[i].id] = tables[a[i]].id;
-  }
-
-  const issues: Issue[] = [];
-  let hardViolations = 0;
-  const tName = (t: number) => tables[t].name;
-
-  if (unseated.length) {
-    hardViolations += unseated.length;
-    issues.push({
-      severity: 'hard',
-      message: `${unseated.length} guest(s) could not be seated — the hall is short on seats. Add tables or raise capacity.`,
-    });
-  }
-  for (let t = 0; t < m; t++) {
-    if (load[t] > cap[t]) {
-      hardViolations++;
-      issues.push({ severity: 'hard', message: `${tName(t)} is over capacity (${load[t]}/${cap[t]} seats).` });
-    }
-  }
-  for (let i = 0; i < n; i++) {
-    if (a[i] !== U && guests[i].tags.includes('wheelchair') && !tables[a[i]].accessible) {
-      hardViolations++;
-      issues.push({ severity: 'hard', message: `${guests[i].name} (wheelchair) is at ${tName(a[i])}, which is not accessible.` });
-    }
-  }
-  for (const c of activeConstraints) {
-    if (c.type === 'apart' || c.type === 'together') {
-      const i = gIndex.get(c.a)!;
-      const j = gIndex.get(c.b)!;
-      const same = a[i] !== U && a[i] === a[j];
-      if (c.type === 'apart' && same) {
-        hardViolations++;
-        issues.push({ severity: 'hard', message: `${guests[i].name} and ${guests[j].name} must be apart but share ${tName(a[i])}.` });
+  // ---------- 4. validator-driven repair: the returned plan must be valid ----------
+  const toAssignment = () => {
+    const out: Record<string, string> = {};
+    for (let i = 0; i < n; i++) if (a[i] !== U) out[guests[i].id] = tables[a[i]].id;
+    return out;
+  };
+  let report = validateAssignment(input, toAssignment(), { diagnosis: dx });
+  for (let round = 0; round < 12 && !report.valid; round++) {
+    const evict = new Set<number>();
+    for (const v of report.hard) {
+      const gs = (v.guests ?? []).map((id) => gIndex.get(id)).filter((x): x is number => x !== undefined && a[x] !== U);
+      if (gs.length) {
+        // unseat the one whose removal costs least (prefer not to unseat wheelchair users / pinned guests)
+        gs.sort((x, y) => wheel[x] - wheel[y] || (pinHard.has(x) ? 1 : 0) - (pinHard.has(y) ? 1 : 0));
+        evict.add(gs[gs.length > 1 ? 1 : 0]);
+      } else if (v.tables?.length) {
+        const t = tIndex.get(v.tables[0]);
+        if (t === undefined) continue;
+        const occ = occupantsOf(t).sort((x, y) => wheel[x] - wheel[y]);
+        if (v.code === 'WHEELCHAIR_SPACES') {
+          const w = occ.filter((x) => wheel[x]);
+          if (w.length) evict.add(w[w.length - 1]);
+        } else if (occ.length) evict.add(occ[occ.length - 1]);
       }
-      if (c.type === 'together' && !same) {
-        issues.push({ severity: 'soft', message: `${guests[i].name} and ${guests[j].name} wanted to sit together but could not.` });
+    }
+    if (!evict.size) break;
+    for (const i of evict) apply(i, U);
+    // try to re-seat anyone unseated without breaking a hard rule
+    for (let i = 0; i < n; i++) {
+      if (a[i] !== U) continue;
+      let best = U;
+      let bestD = -1e-9;
+      for (let t = 0; t < m; t++) {
+        const d = moveDelta(i, t);
+        if (d < bestD && unary[i * (m + 1) + t] < HARD) {
+          bestD = d;
+          best = t;
+        }
       }
-    } else {
-      const i = gIndex.get(c.guest)!;
-      if (a[i] === U) continue;
-      const tb = tables[a[i]];
-      if (c.type === 'warm' && tb.zone === 'draughty')
-        issues.push({ severity: 'soft', message: `${guests[i].name} asked for a warm spot but is at draughty ${tb.name}.` });
-      if (c.type === 'nearStage' && !tb.nearStage)
-        issues.push({ severity: 'soft', message: `${guests[i].name} asked to be near the stage but is at ${tb.name}.` });
+      if (best !== U && bestD < -UNSEATED_COST / 2) apply(i, best);
     }
+    report = validateAssignment(input, toAssignment(), { diagnosis: dx });
+  }
+  // Last resort: if hard violations remain, unseat everybody involved (never return an invalid plan).
+  // Unseating can expose a new violation (e.g. the partner of a must-sit-together pair), so loop.
+  for (let guard = 0; guard <= n && !report.valid; guard++) {
+    for (const v of report.hard)
+      for (const id of v.guests ?? []) {
+        const i = gIndex.get(id);
+        if (i !== undefined) apply(i, U);
+      }
+    for (const v of report.hard)
+      for (const tid of v.tables ?? []) {
+        const t = tIndex.get(tid);
+        if (t === undefined) continue;
+        while (load[t] > cap[t] || wload[t] > wcap[t]) {
+          const occ = occupantsOf(t);
+          if (!occ.length) break;
+          apply(occ[occ.length - 1], U);
+        }
+      }
+    report = validateAssignment(input, toAssignment(), { diagnosis: dx });
   }
 
-  let familiesTogether = 0;
-  let familiesTotal = 0;
-  const maxCap = Math.max(0, ...cap);
-  for (const members of families.values()) {
-    if (members.length < 2) continue;
-    familiesTotal++;
-    const used = [...new Set(members.map((i) => a[i]).filter((t) => t !== U))];
-    if (used.length <= 1) {
-      familiesTogether++;
-      continue;
-    }
-    const label = guests[members[0]].family;
-    const where = used.map(tName).join(', ');
-    const memberSet = new Set(members);
-    const blockedByRule = members.some((i) => pairs[i].some((p) => p.apart && memberSet.has(p.j)));
-    if (blockedByRule) {
-      issues.push({ severity: 'soft', message: `${label} family is split across ${where} because of a keep-apart rule.` });
-      continue;
-    }
-    if (members.length > maxCap) {
-      issues.push({
-        severity: 'soft',
-        message: `${label} family (${members.length}) is bigger than one table — seated across ${where}.`,
-      });
-    } else {
-      issues.push({ severity: 'soft', message: `${label} family (${members.length}) is split across ${where}.` });
-    }
-  }
-
-  let eldersTotal = 0;
-  let eldersWarm = 0;
-  const coldElders: string[] = [];
-  for (let i = 0; i < n; i++) {
-    if (!guests[i].tags.includes('elder') || a[i] === U) continue;
-    eldersTotal++;
-    const z = tables[a[i]].zone;
-    if (z === 'warm') eldersWarm++;
-    if (z === 'draughty') coldElders.push(guests[i].name);
-  }
-  if (coldElders.length) {
-    issues.push({
-      severity: 'soft',
-      message: `${coldElders.length} elder(s) ended up at draughty tables: ${coldElders.slice(0, 6).join(', ')}${coldElders.length > 6 ? '…' : ''}`,
-    });
-  }
-
+  const assignment = toAssignment();
+  const unseated = guests.filter((_, i) => a[i] === U).map((g) => g.id);
   const moved: string[] = [];
   if (input.previous) {
-    for (let i = 0; i < n; i++) {
-      if (prevIdx[i] >= 0 && a[i] !== prevIdx[i]) moved.push(guests[i].id);
+    for (const g of guests) {
+      const p = input.previous[g.id];
+      if (p !== undefined && assignment[g.id] !== p) moved.push(g.id);
     }
   }
-
-  let seatsUsed = 0;
-  for (let t = 0; t < m; t++) seatsUsed += load[t];
-
-  issues.sort((x, y) => (x.severity === y.severity ? 0 : x.severity === 'hard' ? -1 : 1));
+  const computeMs = Date.now() - t0;
+  let status = report.status;
+  if (timedOut && status !== 'FEASIBLE_COMPLETE') status = 'TIMEOUT';
 
   return {
+    status,
     assignment,
     unseated,
-    issues,
-    score: Math.round(cost),
-    hardViolations,
-    moved,
-    stats: {
-      seatedGuests: n - unseated.length,
-      seatsUsed,
-      seatsAvailable: cap.reduce((s, c) => s + c, 0),
-      familiesTogether,
-      familiesTotal,
-      eldersWarm,
-      eldersTotal,
-      ms: Date.now() - t0,
+    report: { ...report, status },
+    meta: {
+      engine: 'browser',
+      solverVersion: SOLVER_VERSION,
+      inputHash: inputHash(input),
+      seed: settings.seed,
+      mode,
+      computeMs,
+      timedOut,
+      iterations,
     },
+    score: Math.round(totalCost()),
+    moved,
+    ...legacy(report, computeMs),
   };
 }
 
-/** Build a simple hall: rows of round tables. Row 0 is nearest the stage; the back row is by the entrance. */
-export function generateHall(count: number, capacity: number, perRow = 6): Table[] {
-  const rows = Math.max(1, Math.ceil(count / perRow));
-  const tables: Table[] = [];
-  for (let k = 0; k < count; k++) {
-    const row = Math.floor(k / perRow);
-    const col = k % perRow;
-    const lastRow = row === rows - 1 && rows > 2;
-    const zone: Table['zone'] = lastRow ? 'draughty' : row <= 1 || (col > 0 && col < perRow - 1) ? 'warm' : 'normal';
-    tables.push({
-      id: `T${k + 1}`,
-      name: `Table ${k + 1}`,
-      capacity,
-      zone,
-      nearStage: row === 0,
-      accessible: col === 0 || col === perRow - 1, // aisle ends
-      row,
-      col,
+/** v1 fields derived from the v2 report so older UI/saved data keep working. */
+function legacy(report: ReturnType<typeof validateAssignment>, ms: number) {
+  const m = report.metrics;
+  const issues: Issue[] = [];
+  if (report.unseated.length) {
+    const proven = report.unseated.filter((u) => u.proven).length;
+    issues.push({
+      severity: 'hard',
+      message: `${report.unseated.length} guest(s) could not be seated${proven ? ` (${proven} proven: ${report.unseated.find((u) => u.proven)!.reason})` : ' — not proven impossible'}.`,
     });
   }
-  return tables;
+  for (const v of report.hard) issues.push({ severity: 'hard', message: v.message });
+  for (const v of report.contradictions) issues.push({ severity: 'hard', message: v.message });
+  for (const v of report.soft) issues.push({ severity: 'soft', message: v.message });
+  return {
+    issues,
+    hardViolations: report.hard.length,
+    stats: {
+      seatedGuests: m.assigned,
+      seatsUsed: m.seatUnitsUsed,
+      seatsAvailable: m.seatUnitsAvailable,
+      familiesTogether: m.families.together,
+      familiesTotal: m.families.total,
+      eldersWarm: m.elders.warm,
+      eldersTotal: m.elders.total,
+      ms,
+    },
+  };
 }

@@ -12,7 +12,7 @@ const check = (ok: boolean, msg: string) => {
 };
 
 const guests = guestsFromCsv(readFileSync('public/sample-guests.csv', 'utf8'));
-const tables = generateHall(44, 10, 6);
+const tables = generateHall(44, 10, 6, { verifiedAccess: true });
 const rules = parseRulesOffline(
   [
     'Keep Ramesh uncle and Suresh uncle apart',
@@ -85,7 +85,7 @@ check(r3.assignment.lc1 === r3.assignment.lc2, 'late couple seated together');
 check(r3.hardViolations === 0, 'late couple re-solve has no hard violations');
 
 // Over-full hall: report unseated instead of breaking rules
-const small = solve({ guests, tables: generateHall(30, 10, 6), constraints: rules.constraints, settings: DEFAULT_SETTINGS });
+const small = solve({ guests, tables: generateHall(30, 10, 6, { verifiedAccess: true }), constraints: rules.constraints, settings: DEFAULT_SETTINGS });
 check(small.unseated.length > 0 && small.issues[0].severity === 'hard', 'too-small hall reports unseated guests');
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
