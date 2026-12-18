@@ -3,7 +3,7 @@
  *
  * The comfort score is an estimate on a 0–100 scale built from three factors the planner can see
  * and change. It is NOT a temperature reading and does not replace checking the venue.
- *   base (60)
+ *   base (55)
  *   − open-air exposure (15) when the venue is open-air and the table is not covered
  *   − entrance draught: up to 45 per active entrance, falling linearly to 0 at its radius
  *   + heater warmth: up to 40 per active heater, falling linearly to 0 at its radius (total capped at +45)
@@ -12,7 +12,7 @@
 import type { Table, Venue, VenueFeature, Zone } from './types';
 
 export const COMFORT = {
-  base: 60,
+  base: 55,
   openAirPenalty: 15,
   entranceMax: 45,
   heaterMax: 40,
@@ -133,7 +133,7 @@ export function generateVenue(tables: Table[], opts: { heaters?: number; openAir
   const width = MARGIN_X * 2 + maxCol * CELL_W;
   const height = STAGE_H + 80 + maxRow * CELL_H + 150;
   const features: VenueFeature[] = [
-    { id: 'gate', type: 'entrance', x: width / 2, y: height, radius: 330, active: true, label: 'Main gate' },
+    { id: 'gate', type: 'entrance', x: width / 2, y: height, radius: 520, active: true, label: 'Main gate' },
   ];
   // Heaters in the aisles between columns, every other row, starting near the stage.
   const want = opts.heaters ?? 6;
@@ -143,7 +143,7 @@ export function generateVenue(tables: Table[], opts: { heaters?: number; openAir
     for (const cx of cols) {
       if (n >= want) break;
       n++;
-      features.push({ id: `H${n}`, type: 'heater', x: cx, y: STAGE_H + 80 + r * CELL_H, radius: 300, active: true, label: `Heater ${n}` });
+      features.push({ id: `H${n}`, type: 'heater', x: cx, y: STAGE_H + 80 + r * CELL_H, radius: 280, active: true, label: `Heater ${n}` });
     }
   }
   return {

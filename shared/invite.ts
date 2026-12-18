@@ -70,6 +70,8 @@ export interface GuestViewData {
   versionNo: number;
   publishedAt?: string;
   guests: Array<{ name: string; table: string | null; tableId: string | null; directions: string | null; accessibleRoute: boolean }>;
+  /** Floor plan without any guest information: table names/positions, stage and entrance. */
+  map: { width: number; height: number; tables: Array<{ id: string; name: string; x: number; y: number }>; entrance: { x: number; y: number } | null; stage: { x: number; y: number; w: number; h: number } | null };
 }
 
 export type LookupResult = { ok: true; data: GuestViewData } | { ok: false; error: 'invalid' | 'expired' | 'revoked' | 'not_published' };
@@ -92,6 +94,7 @@ export function guestView(inv: Invitation | undefined, event: EventDoc | undefin
       venueName: event.venueName,
       versionNo: published.versionNo,
       publishedAt: published.publishedAt,
+      map: mapOf(input.tables, input.venue),
       guests: inv.guestIds
         .map((id) => byId.get(id))
         .filter((g): g is Guest => !!g && g.rsvp !== 'no')
@@ -107,6 +110,21 @@ export function guestView(inv: Invitation | undefined, event: EventDoc | undefin
           };
         }),
     },
+  };
+}
+
+function mapOf(tables: Table[], venue?: Venue): GuestViewData['map'] {
+  const active = tables.filter((t) => t.active !== false);
+  const pts = active.map((t) => ({ id: t.id, name: t.name, ...tableXY(t) }));
+  const maxX = Math.max(400, ...pts.map((p) => p.x + 100));
+  const maxY = Math.max(300, ...pts.map((p) => p.y + 120));
+  const gate = venue?.features.find((f) => f.type === 'entrance');
+  return {
+    width: venue?.width ?? maxX,
+    height: venue?.height ?? maxY,
+    tables: pts,
+    entrance: gate ? { x: gate.x, y: gate.y } : { x: maxX / 2, y: maxY },
+    stage: venue?.stage ?? null,
   };
 }
 
