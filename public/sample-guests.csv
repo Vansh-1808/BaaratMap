@@ -1,0 +1,435 @@
+name,family,side,tags,rsvp
+Kamala Kapoor,Kapoor (Groom family),groom,elder;wheelchair;vip,yes
+Gopal Kapoor,Kapoor (Groom family),groom,elder;vip,yes
+Venkatesh Kapoor,Kapoor (Groom family),groom,vip,yes
+Lakshmi Kapoor,Kapoor (Groom family),groom,vip,yes
+Siddharth Kapoor,Kapoor (Groom family),groom,,yes
+Ananya Kapoor,Kapoor (Groom family),groom,,yes
+Varun Kapoor,Kapoor (Groom family),groom,,yes
+Jaya Kapoor,Kapoor (Groom family),groom,elder,yes
+Gopal Kapoor 2,Kapoor (Groom family),groom,,yes
+Radha Kapoor,Kapoor (Groom family),groom,,yes
+Pranav Kapoor,Kapoor (Groom family),groom,,yes
+Shalini Kapoor,Kapoor (Groom family),groom,,yes
+Ganesh Kapoor,Kapoor (Groom family),groom,,yes
+Jaya Kapoor 2,Kapoor (Groom family),groom,,yes
+Aarav Kapoor,Kapoor (Groom family),groom,kid,yes
+Diya Kapoor,Kapoor (Groom family),groom,kid,yes
+Saraswati Iyer,Iyer (Bride family),bride,elder;vip,yes
+Krishnan Iyer,Iyer (Bride family),bride,elder;wheelchair;vip,yes
+Srinivas Iyer,Iyer (Bride family),bride,vip,yes
+Padma Iyer,Iyer (Bride family),bride,vip,yes
+Anil Iyer,Iyer (Bride family),bride,,yes
+Meena Iyer,Iyer (Bride family),bride,,yes
+Dev Iyer,Iyer (Bride family),bride,,yes
+Sunita Iyer,Iyer (Bride family),bride,,yes
+Karthik Iyer,Iyer (Bride family),bride,,yes
+Lakshmi Iyer,Iyer (Bride family),bride,,yes
+Ganesh Iyer,Iyer (Bride family),bride,,yes
+Asha Iyer,Iyer (Bride family),bride,,yes
+Ramesh Kamath,Kamath,groom,elder,yes
+Suresh Kamath,Kamath,groom,elder,yes
+Rekha Kamath,Kamath,groom,,yes
+Usha Kamath,Kamath,groom,,yes
+Rohan Kamath,Kamath,groom,,yes
+Nikhil Krishnan,Krishnan (Pune),bride,elder,yes
+Geeta Krishnan,Krishnan (Pune),bride,,yes
+Manoj Kulkarni,Kulkarni (Pune),groom,,yes
+Riya Kulkarni,Kulkarni (Pune),groom,elder,yes
+Saanvi Kulkarni,Kulkarni (Pune),groom,kid,yes
+Ananya Kulkarni,Kulkarni (Pune),groom,,yes
+Arjun Kulkarni,Kulkarni (Pune),groom,,yes
+Vikram Gupta,Gupta (Udupi),bride,,yes
+Swathi Gupta,Gupta (Udupi),bride,,yes
+Srinivas Gupta,Gupta (Udupi),bride,,yes
+Pooja Gupta,Gupta (Udupi),bride,,yes
+Aditya Menon,Menon (Mangaluru),bride,,yes
+Kavya Menon,Menon (Mangaluru),bride,elder,yes
+Vihaan Menon,Menon (Mangaluru),bride,kid,yes
+Padma Menon,Menon (Mangaluru),bride,,yes
+Yash Menon,Menon (Mangaluru),bride,,yes
+Sunil Nayak,Nayak (Bengaluru),groom,elder,yes
+Lakshmi Nayak,Nayak (Bengaluru),groom,,yes
+Ashok Nayak,Nayak (Bengaluru),groom,,yes
+Pooja Nayak,Nayak (Bengaluru),groom,,yes
+Deepak Nayak,Nayak (Bengaluru),groom,,yes
+Pranav Baliga,Baliga (Chennai),groom,,maybe
+Kavya Baliga,Baliga (Chennai),groom,elder,maybe
+Ishaan Baliga,Baliga (Chennai),groom,kid,maybe
+Isha Baliga,Baliga (Chennai),groom,,maybe
+Mahesh Baliga,Baliga (Chennai),groom,,maybe
+Siddharth Kamath,Kamath (Hyderabad),groom,,yes
+Neha Kamath,Kamath (Hyderabad),groom,,yes
+Ishaan Kamath,Kamath (Hyderabad),groom,kid,yes
+Ashok Bhat,Bhat (Kochi),groom,,yes
+Shalini Bhat,Bhat (Kochi),groom,,yes
+Pranav Bhat,Bhat (Kochi),groom,,yes
+Sneha Bhat,Bhat (Kochi),groom,,yes
+Rohan Subramanian,Subramanian (Kochi),bride,elder,yes
+Usha Subramanian,Subramanian (Kochi),bride,,yes
+Kabir Subramanian,Subramanian (Kochi),bride,kid,yes
+Akash Shenoy,Shenoy (Delhi),groom,,yes
+Asha Shenoy,Shenoy (Delhi),groom,elder,yes
+Anika Shenoy,Shenoy (Delhi),groom,kid,yes
+Kavita Shenoy,Shenoy (Delhi),groom,,yes
+Rohan Shenoy,Shenoy (Delhi),groom,,yes
+Aditya Hegde,Hegde (Mumbai),groom,,yes
+Geeta Hegde,Hegde (Mumbai),groom,,yes
+Vinod Hegde,Hegde (Mumbai),groom,,yes
+Isha Hegde,Hegde (Mumbai),groom,,yes
+Kiran Iyer,Iyer (Hyderabad),bride,,yes
+Anita Iyer,Iyer (Hyderabad),bride,,yes
+Vihaan Iyer,Iyer (Hyderabad),bride,kid,yes
+Aarav Iyer,Iyer (Hyderabad),bride,kid,yes
+Manoj Krishnan,Krishnan (Delhi),bride,,yes
+Meena Krishnan,Krishnan (Delhi),bride,,yes
+Prakash Hegde,Hegde (Delhi),groom,,yes
+Kavita Hegde,Hegde (Delhi),groom,,yes
+Anika Hegde,Hegde (Delhi),groom,kid,yes
+Rajesh Mallya,Mallya (Bengaluru),groom,elder,maybe
+Nandini Mallya,Mallya (Bengaluru),groom,elder,maybe
+Vihaan Mallya,Mallya (Bengaluru),groom,kid,maybe
+Anika Mallya,Mallya (Bengaluru),groom,kid,maybe
+Rahul Mallya,Mallya (Bengaluru),groom,,maybe
+Manoj Agarwal,Agarwal (Delhi),bride,,yes
+Nandini Agarwal,Agarwal (Delhi),bride,elder,yes
+Deepak Iyer,Iyer (Udupi),bride,,yes
+Saraswati Iyer 2,Iyer (Udupi),bride,,yes
+Pranav Iyer,Iyer (Udupi),bride,,yes
+Ashok Iyengar,Iyengar (Delhi),bride,,yes
+Padma Iyengar,Iyengar (Delhi),bride,,yes
+Rohan Iyengar,Iyengar (Delhi),bride,,yes
+Nandini Iyengar,Iyengar (Delhi),bride,,yes
+Rajesh Pillai,Pillai (Hyderabad),bride,,yes
+Geeta Pillai,Pillai (Hyderabad),bride,,yes
+Aadhya Pillai,Pillai (Hyderabad),bride,kid,yes
+Reyansh Pillai,Pillai (Hyderabad),bride,kid,yes
+Rajesh Pillai 2,Pillai (Hyderabad),bride,,yes
+Kavita Pillai,Pillai (Hyderabad),bride,,yes
+Rajesh Pillai 3,Pillai (Hyderabad),bride,,yes
+Akash Shenoy 2,Shenoy (Bengaluru),groom,,yes
+Aditi Shenoy,Shenoy (Bengaluru),groom,,yes
+Prakash Shenoy,Shenoy (Bengaluru),groom,,yes
+Radha Shenoy,Shenoy (Bengaluru),groom,,yes
+Anika Shenoy 2,Shenoy (Bengaluru),groom,kid,yes
+Ishaan Shenoy,Shenoy (Bengaluru),groom,kid,yes
+Siddharth Prabhu,Prabhu (Mumbai),groom,,yes
+Shalini Prabhu,Prabhu (Mumbai),groom,,yes
+Srinivas Prabhu,Prabhu (Mumbai),groom,,yes
+Vihaan Prabhu,Prabhu (Mumbai),groom,kid,yes
+Yash Prabhu,Prabhu (Mumbai),groom,,yes
+Lakshmi Prabhu,Prabhu (Mumbai),groom,,yes
+Tara Prabhu,Prabhu (Mumbai),groom,kid,yes
+Neha Prabhu,Prabhu (Mumbai),groom,,yes
+Venkatesh Reddy,Reddy (Mangaluru),bride,,yes
+Padma Reddy,Reddy (Mangaluru),bride,,yes
+Aarav Reddy,Reddy (Mangaluru),bride,kid,yes
+Ashok Pillai,Pillai (Mangaluru),bride,,yes
+Kavita Pillai 2,Pillai (Mangaluru),bride,elder,yes
+Arjun Pillai,Pillai (Mangaluru),bride,,yes
+Jaya Pillai,Pillai (Mangaluru),bride,,yes
+Venkatesh Mallya,Mallya (Hyderabad),groom,,yes
+Swathi Mallya,Mallya (Hyderabad),groom,,yes
+Manoj Mallya,Mallya (Hyderabad),groom,,yes
+Kavita Mallya,Mallya (Hyderabad),groom,,yes
+Aadhya Mallya,Mallya (Hyderabad),groom,kid,yes
+Jaya Mallya,Mallya (Hyderabad),groom,,yes
+Vinod Mallya,Mallya (Hyderabad),groom,,yes
+Ananya Mallya,Mallya (Hyderabad),groom,,yes
+Vinod Jain,Jain (Udupi),bride,,yes
+Sunita Jain,Jain (Udupi),bride,elder,yes
+Manoj Jain,Jain (Udupi),bride,,yes
+Kabir Jain,Jain (Udupi),bride,kid,yes
+Varun Jain,Jain (Udupi),bride,,yes
+Myra Jain,Jain (Udupi),bride,kid,yes
+Vinod Jain 2,Jain (Udupi),bride,,yes
+Ananya Jain,Jain (Udupi),bride,,yes
+Pranav Kamath,Kamath (Kochi),groom,,yes
+Meena Kamath,Kamath (Kochi),groom,,yes
+Myra Kamath,Kamath (Kochi),groom,kid,yes
+Saanvi Kamath,Kamath (Kochi),groom,kid,yes
+Gopal Kamath,Kamath (Bengaluru),groom,,yes
+Sunita Kamath,Kamath (Bengaluru),groom,,yes
+Anil Kamath,Kamath (Bengaluru),groom,,yes
+Gopal Hegde,Hegde (Mangaluru),groom,,yes
+Kavita Hegde 2,Hegde (Mangaluru),groom,,yes
+Vihaan Hegde,Hegde (Mangaluru),groom,kid,yes
+Aarav Hegde,Hegde (Mangaluru),groom,kid,yes
+Prakash Hegde 2,Hegde (Mangaluru),groom,,yes
+Prakash Kulkarni,Kulkarni (Hyderabad),groom,,yes
+Riya Kulkarni 2,Kulkarni (Hyderabad),groom,elder,yes
+Nikhil Menon,Menon (Udupi),bride,,yes
+Padma Menon 2,Menon (Udupi),bride,,yes
+Gopal Menon,Menon (Udupi),bride,,yes
+Isha Menon,Menon (Udupi),bride,,yes
+Diya Menon,Menon (Udupi),bride,kid,yes
+Shalini Menon,Menon (Udupi),bride,,yes
+Vihaan Menon 2,Menon (Udupi),bride,kid,yes
+Kabir Menon,Menon (Udupi),bride,kid,yes
+Pranav Reddy,Reddy (Pune),bride,,yes
+Nandini Reddy,Reddy (Pune),bride,elder,yes
+Arjun Reddy,Reddy (Pune),bride,,yes
+Anika Reddy,Reddy (Pune),bride,kid,yes
+Akash Reddy,Reddy (Pune),bride,,yes
+Usha Reddy,Reddy (Pune),bride,,yes
+Deepak Reddy,Reddy (Pune),bride,,yes
+Rahul Gupta,Gupta (Bengaluru),bride,,yes
+Asha Gupta,Gupta (Bengaluru),bride,,yes
+Rajesh Kulkarni,Kulkarni (Bengaluru),groom,elder,yes
+Anita Kulkarni,Kulkarni (Bengaluru),groom,elder,yes
+Karthik Hegde,Hegde (Hyderabad),groom,,yes
+Asha Hegde,Hegde (Hyderabad),groom,,yes
+Srinivas Hegde,Hegde (Hyderabad),groom,,yes
+Aarav Hegde 2,Hegde (Hyderabad),groom,kid,yes
+Diya Hegde,Hegde (Hyderabad),groom,kid,yes
+Aadhya Hegde,Hegde (Hyderabad),groom,kid,yes
+Reyansh Hegde,Hegde (Hyderabad),groom,kid,yes
+Pooja Hegde,Hegde (Hyderabad),groom,,yes
+Varun Menon,Menon (Chennai),bride,,yes
+Radha Menon,Menon (Chennai),bride,,yes
+Diya Menon 2,Menon (Chennai),bride,kid,yes
+Sunita Menon,Menon (Chennai),bride,,yes
+Ashok Menon,Menon (Chennai),bride,,yes
+Aadhya Menon,Menon (Chennai),bride,kid,yes
+Srinivas Menon,Menon (Chennai),bride,,yes
+Nikhil Kulkarni,Kulkarni (Delhi),groom,elder,yes
+Swathi Kulkarni,Kulkarni (Delhi),groom,,yes
+Vihaan Kulkarni,Kulkarni (Delhi),groom,kid,yes
+Aarav Kulkarni,Kulkarni (Delhi),groom,kid,yes
+Mahesh Jain,Jain (Pune),bride,,yes
+Saraswati Jain,Jain (Pune),bride,,yes
+Advik Jain,Jain (Pune),bride,kid,yes
+Anita Jain,Jain (Pune),bride,,yes
+Karthik Nayak,Nayak (Chennai),groom,,yes
+Bhavana Nayak,Nayak (Chennai),groom,,yes
+Arjun Nayak,Nayak (Chennai),groom,,yes
+Venkatesh Iyengar,Iyengar (Udupi),bride,elder,yes
+Asha Iyengar,Iyengar (Udupi),bride,,yes
+Harish Iyengar,Iyengar (Udupi),bride,,yes
+Priya Iyengar,Iyengar (Udupi),bride,,yes
+Rohan Iyengar 2,Iyengar (Udupi),bride,,yes
+Aditi Iyengar,Iyengar (Udupi),bride,,yes
+Rajesh Pillai 4,Pillai (Bengaluru),bride,elder;wheelchair,yes
+Shreya Pillai,Pillai (Bengaluru),bride,,yes
+Arjun Pillai 2,Pillai (Bengaluru),bride,,yes
+Isha Pillai,Pillai (Bengaluru),bride,,yes
+Deepak Pillai,Pillai (Bengaluru),bride,,yes
+Vikram Hegde,Hegde (Delhi),groom,,yes
+Saraswati Hegde,Hegde (Delhi),groom,,yes
+Vinod Kulkarni,Kulkarni (Chennai),groom,elder,yes
+Kavita Kulkarni,Kulkarni (Chennai),groom,,yes
+Karthik Kulkarni,Kulkarni (Chennai),groom,,yes
+Asha Kulkarni,Kulkarni (Chennai),groom,,yes
+Anil Shenoy,Shenoy (Pune),groom,,yes
+Shreya Shenoy,Shenoy (Pune),groom,,yes
+Manoj Shenoy,Shenoy (Pune),groom,,yes
+Ishaan Shenoy 2,Shenoy (Pune),groom,kid,yes
+Vihaan Shenoy,Shenoy (Pune),groom,kid,yes
+Usha Shenoy,Shenoy (Pune),groom,,yes
+Ashok Shenoy,Shenoy (Pune),groom,,yes
+Radha Shenoy 2,Shenoy (Pune),groom,,yes
+Vinod Hegde 2,Hegde (Mangaluru),groom,,maybe
+Nandini Hegde,Hegde (Mangaluru),groom,,maybe
+Rahul Hegde,Hegde (Mangaluru),groom,,maybe
+Anil Kulkarni,Kulkarni (Pune),groom,,yes
+Pooja Kulkarni,Kulkarni (Pune),groom,,yes
+Vikram Kulkarni,Kulkarni (Pune),groom,,yes
+Rahul Kulkarni,Kulkarni (Mumbai),groom,,yes
+Neha Kulkarni,Kulkarni (Mumbai),groom,,yes
+Manoj Kulkarni 2,Kulkarni (Mumbai),groom,,yes
+Akash Iyengar,Iyengar (Delhi),bride,,yes
+Sneha Iyengar,Iyengar (Delhi),bride,,yes
+Vikram Iyengar,Iyengar (Delhi),bride,,yes
+Pranav Jain,Jain (Udupi),bride,,maybe
+Pooja Jain,Jain (Udupi),bride,,maybe
+Nikhil Jain,Jain (Udupi),bride,,maybe
+Lakshmi Jain,Jain (Udupi),bride,,maybe
+Myra Jain 2,Jain (Udupi),bride,kid,maybe
+Usha Jain,Jain (Udupi),bride,,maybe
+Akash Jain,Jain (Udupi),bride,,maybe
+Prakash Jain,Jain (Hyderabad),bride,,yes
+Aditi Jain,Jain (Hyderabad),bride,,yes
+Srinivas Jain,Jain (Hyderabad),bride,,yes
+Yash Bhat,Bhat (Kochi),groom,,yes
+Anita Bhat,Bhat (Kochi),groom,elder,yes
+Anil Bhat,Bhat (Kochi),groom,,yes
+Divya Bhat,Bhat (Kochi),groom,,yes
+Tara Bhat,Bhat (Kochi),groom,kid,yes
+Deepak Iyengar,Iyengar (Bengaluru),bride,,yes
+Geeta Iyengar,Iyengar (Bengaluru),bride,elder,yes
+Srinivas Iyengar,Iyengar (Bengaluru),bride,,yes
+Vinod Hegde 3,Hegde (Kochi),groom,elder;wheelchair,yes
+Divya Hegde,Hegde (Kochi),groom,elder,yes
+Anil Hegde,Hegde (Kochi),groom,,yes
+Diya Hegde 2,Hegde (Kochi),groom,kid,yes
+Ashok Subramanian,Subramanian (Delhi),bride,,yes
+Rekha Subramanian,Subramanian (Delhi),bride,elder,yes
+Arjun Subramanian,Subramanian (Kochi),bride,,yes
+Sneha Subramanian,Subramanian (Kochi),bride,elder,yes
+Harish Subramanian,Subramanian (Kochi),bride,,yes
+Riya Subramanian,Subramanian (Kochi),bride,,yes
+Kiran Subramanian,Subramanian (Kochi),bride,,yes
+Priya Subramanian,Subramanian (Kochi),bride,,yes
+Ishaan Subramanian,Subramanian (Kochi),bride,kid,yes
+Nikhil Subramanian,Subramanian (Bengaluru),bride,elder,yes
+Radha Subramanian,Subramanian (Bengaluru),bride,,yes
+Ashok Nayak 2,Nayak (Bengaluru),groom,,maybe
+Geeta Nayak,Nayak (Bengaluru),groom,,maybe
+Diya Nayak,Nayak (Bengaluru),groom,kid,maybe
+Vinod Kulkarni 2,Kulkarni (Kochi),groom,,yes
+Sneha Kulkarni,Kulkarni (Kochi),groom,,yes
+Siddharth Kulkarni,Kulkarni (Kochi),groom,,yes
+Dev Bhat,Bhat (Pune),groom,elder,yes
+Kamala Bhat,Bhat (Pune),groom,,yes
+Aditya Bhat,Bhat (Pune),groom,,yes
+Swathi Bhat,Bhat (Pune),groom,,yes
+Saanvi Bhat,Bhat (Pune),groom,kid,yes
+Advik Bhat,Bhat (Pune),groom,kid,yes
+Srinivas Bhat,Bhat (Pune),groom,,yes
+Karthik Prabhu,Prabhu (Mangaluru),groom,elder,yes
+Riya Prabhu,Prabhu (Mangaluru),groom,,yes
+Akash Prabhu,Prabhu (Mangaluru),groom,,yes
+Nandini Prabhu,Prabhu (Mangaluru),groom,,yes
+Varun Shenoy,Shenoy (Mumbai),groom,,yes
+Shalini Shenoy,Shenoy (Mumbai),groom,,yes
+Vikram Shenoy,Shenoy (Mumbai),groom,,yes
+Neha Shenoy,Shenoy (Mumbai),groom,,yes
+Venkatesh Nair,Nair (Kochi),bride,,yes
+Kavya Nair,Nair (Kochi),bride,,yes
+Myra Nair,Nair (Kochi),bride,kid,yes
+Vinod Menon,Menon (Chennai),bride,,yes
+Kavya Menon 2,Menon (Chennai),bride,,yes
+Ganesh Menon,Menon (Chennai),bride,,yes
+Kavya Menon 3,Menon (Chennai),bride,,yes
+Vikram Menon,Menon (Chennai),bride,,yes
+Anika Menon,Menon (Chennai),bride,kid,yes
+Vikram Menon 2,Menon (Chennai),bride,,yes
+Venkatesh Iyer,Iyer (Mumbai),bride,,yes
+Anita Iyer 2,Iyer (Mumbai),bride,,yes
+Pranav Iyer 2,Iyer (Mumbai),bride,,yes
+Saanvi Iyer,Iyer (Mumbai),bride,kid,yes
+Diya Iyer,Iyer (Mumbai),bride,kid,yes
+Reyansh Iyer,Iyer (Mumbai),bride,kid,yes
+Rahul Hegde 2,Hegde (Pune),groom,,yes
+Ananya Hegde,Hegde (Pune),groom,,yes
+Prakash Mallya,Mallya (Delhi),groom,elder,yes
+Anita Mallya,Mallya (Delhi),groom,,yes
+Rajesh Mallya 2,Mallya (Delhi),groom,,yes
+Aarav Mallya,Mallya (Delhi),groom,kid,yes
+Reyansh Mallya,Mallya (Delhi),groom,kid,yes
+Prakash Baliga,Baliga (Mangaluru),groom,,maybe
+Neha Baliga,Baliga (Mangaluru),groom,,maybe
+Vinod Baliga,Baliga (Mangaluru),groom,,maybe
+Radha Baliga,Baliga (Mangaluru),groom,,maybe
+Kiran Pillai,Pillai (Bengaluru),bride,,yes
+Anita Pillai,Pillai (Bengaluru),bride,,yes
+Manoj Pillai,Pillai (Bengaluru),bride,,yes
+Isha Pillai 2,Pillai (Bengaluru),bride,,yes
+Rahul Acharya,Acharya (Delhi),groom,,yes
+Kavita Acharya,Acharya (Delhi),groom,,yes
+Kabir Acharya,Acharya (Delhi),groom,kid,yes
+Neha Acharya,Acharya (Delhi),groom,,yes
+Gopal Acharya,Acharya (Delhi),groom,,yes
+Siddharth Rao,Rao (Bengaluru),groom,,yes
+Priya Rao,Rao (Bengaluru),groom,,yes
+Gopal Rao,Rao (Bengaluru),groom,,yes
+Usha Rao,Rao (Bengaluru),groom,,yes
+Rajesh Rao,Rao (Bengaluru),groom,,yes
+Priya Rao 2,Rao (Bengaluru),groom,,yes
+Mahesh Sharma,Sharma (Mangaluru),bride,,yes
+Jaya Sharma,Sharma (Mangaluru),bride,,yes
+Rahul Sharma,Sharma (Mangaluru),bride,,yes
+Ishaan Sharma,Sharma (Mangaluru),bride,kid,yes
+Sunil Sharma,Sharma (Mangaluru),bride,,yes
+Aarav Sharma,Sharma (Mangaluru),bride,kid,yes
+Akash Sharma,Sharma (Mangaluru),bride,,yes
+Nikhil Iyer,Iyer (Mumbai),bride,,yes
+Anita Iyer 3,Iyer (Mumbai),bride,elder,yes
+Yash Iyer,Iyer (Mumbai),bride,,yes
+Diya Iyer 2,Iyer (Mumbai),bride,kid,yes
+Rajesh Nayak,Nayak (Hyderabad),groom,,yes
+Jaya Nayak,Nayak (Hyderabad),groom,,yes
+Mahesh Nayak,Nayak (Hyderabad),groom,,yes
+Radha Nayak,Nayak (Hyderabad),groom,,yes
+Varun Bhat,Bhat (Udupi),groom,,maybe
+Shreya Bhat,Bhat (Udupi),groom,,maybe
+Karthik Bhat,Bhat (Udupi),groom,,maybe
+Riya Bhat,Bhat (Udupi),groom,,maybe
+Vikram Bhat,Bhat (Udupi),groom,,maybe
+Prakash Menon,Menon (Hyderabad),bride,,yes
+Kavya Menon 4,Menon (Hyderabad),bride,elder,yes
+Arjun Menon,Menon (Hyderabad),bride,,yes
+Vikram Shenoy 2,Shenoy (Mumbai),groom,,yes
+Swathi Shenoy,Shenoy (Mumbai),groom,,yes
+Aarav Shenoy,Shenoy (Mumbai),groom,kid,yes
+Divya Shenoy,Shenoy (Mumbai),groom,,yes
+Deepak Shenoy,Shenoy (Mumbai),groom,,yes
+Manoj Pillai 2,Pillai (Bengaluru),bride,,yes
+Kavita Pillai 3,Pillai (Bengaluru),bride,,yes
+Siddharth Pillai,Pillai (Bengaluru),bride,,yes
+Rekha Pillai,Pillai (Bengaluru),bride,,yes
+Srinivas Nair,Nair (Mangaluru),bride,,yes
+Meena Nair,Nair (Mangaluru),bride,,yes
+Myra Nair 2,Nair (Mangaluru),bride,kid,yes
+Anika Nair,Nair (Mangaluru),bride,kid,yes
+Nikhil Nair,Nair (Mangaluru),bride,,yes
+Anil Rao,Rao (Mumbai),groom,elder;wheelchair,yes
+Kavita Rao,Rao (Mumbai),groom,,yes
+Vihaan Rao,Rao (Mumbai),groom,kid,yes
+Aarav Rao,Rao (Mumbai),groom,kid,yes
+Tara Rao,Rao (Mumbai),groom,kid,yes
+Rahul Nair,Nair (Chennai),bride,,yes
+Shreya Nair,Nair (Chennai),bride,,yes
+Vikram Gupta 2,Gupta (Chennai),bride,,yes
+Shreya Gupta,Gupta (Chennai),bride,,yes
+Mahesh Gupta,Gupta (Chennai),bride,,yes
+Swathi Gupta 2,Gupta (Chennai),bride,,yes
+Diya Gupta,Gupta (Chennai),bride,kid,yes
+Kavita Gupta,Gupta (Chennai),bride,,yes
+Ashok Gupta,Gupta (Chennai),bride,,yes
+Anil Menon,Menon (Hyderabad),bride,,yes
+Swathi Menon,Menon (Hyderabad),bride,elder,yes
+Ganesh Menon 2,Menon (Hyderabad),bride,,yes
+Aarav Menon,Menon (Hyderabad),bride,kid,yes
+Aditya Agarwal,Agarwal (Kochi),bride,,yes
+Jaya Agarwal,Agarwal (Kochi),bride,elder,yes
+Dev Agarwal,Agarwal (Kochi),bride,,yes
+Manoj Kini,Kini (Bengaluru),groom,elder,yes
+Geeta Kini,Kini (Bengaluru),groom,,yes
+Sunil Kini,Kini (Bengaluru),groom,,yes
+Jaya Kini,Kini (Bengaluru),groom,,yes
+Kiran Kini,Kini (Bengaluru),groom,,yes
+Manoj Das,College friends (groom),groom,,yes
+Priya Fernandes,College friends (groom),groom,,yes
+Srinivas Patel,College friends (groom),groom,,yes
+Ananya Khan,College friends (groom),groom,,yes
+Siddharth Khan,College friends (groom),groom,,yes
+Kamala Verma,College friends (groom),groom,,yes
+Venkatesh Khan,College friends (groom),groom,,yes
+Rekha Verma,College friends (groom),groom,,yes
+Srinivas Fernandes,College friends (groom),groom,,yes
+Shreya Singh,College friends (groom),groom,,yes
+Sunil Mehta,College friends (groom),groom,,yes
+Vidya Joshi,College friends (groom),groom,,yes
+Pranav Singh,Office friends (bride),bride,,yes
+Padma Joshi,Office friends (bride),bride,,yes
+Arjun Joshi,Office friends (bride),bride,,yes
+Jaya Mehta,Office friends (bride),bride,,yes
+Dev Patel,Office friends (bride),bride,,yes
+Ananya Verma,Office friends (bride),bride,,yes
+Aditya Mehta,Office friends (bride),bride,,yes
+Shreya Singh 2,Office friends (bride),bride,,yes
+Yash Khan,Office friends (bride),bride,,yes
+Deepak Patel,School friends (bride),bride,,yes
+Meena Khan,School friends (bride),bride,,yes
+Rahul Patel,School friends (bride),bride,,yes
+Rekha Das,School friends (bride),bride,,yes
+Ashok Verma,School friends (bride),bride,,yes
+Isha Verma,School friends (bride),bride,,yes
+Karthik Joshi,School friends (bride),bride,,yes
+Rahul Jain,Declined,bride,,no
+Yash Krishnan,Declined,bride,,no
+Karthik Iyengar,Declined,bride,,no
+Anil Subramanian,Declined,bride,,no
+Manoj Gupta,Declined,bride,,no
+Mahesh Pillai,Declined,bride,,no
