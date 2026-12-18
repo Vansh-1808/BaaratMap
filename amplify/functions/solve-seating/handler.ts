@@ -1,25 +1,42 @@
 import { solve } from '../../../shared/solver';
-import { DEFAULT_SETTINGS, type SolveInput } from '../../../shared/types';
+import { parseSolveInput } from '../../../shared/schema';
+import { LIMITS } from '../../../shared/types';
+import { log } from '../shared-log';
 
-/** AWSJSON arguments may arrive as a string or as an already-parsed object. */
-const asObject = <T>(v: unknown): T => {
-  let x = v;
-  for (let k = 0; k < 2 && typeof x === 'string'; k++) x = JSON.parse(x);
-  return x as T;
-};
+interface AppSyncEvent {
+  arguments: { input: unknown };
+  identity?: { sub?: string } | null;
+}
 
-export const handler = async (event: { arguments: { input: unknown } }) => {
-  const input = asObject<SolveInput>(event.arguments.input);
-  if (!input || !Array.isArray(input.guests) || !Array.isArray(input.tables)) {
-    throw new Error('input must contain guests[] and tables[]');
+/** Bounded, validated cloud solver. Logs counts and timings only — never names or rule text. */
+export const handler = async (event: AppSyncEvent, context: { awsRequestId: string; getRemainingTimeInMillis?: () => number }) => {
+  const t0 = Date.now();
+  const correlationId = context.awsRequestId;
+  if (!event.identity?.sub) throw new Error('Unauthorized');
+  const parsed = parseSolveInput(event.arguments.input);
+  if (!parsed.ok) {
+    log('solve', { correlationId, status: 'INVALID_INPUT', errors: parsed.errors.length });
+    return JSON.stringify({ ok: false, status: 'INVALID_INPUT', errors: parsed.errors, correlationId });
   }
-  if (input.guests.length > 5000 || input.tables.length > 1000) {
-    throw new Error('Too large: max 5000 guests and 1000 tables');
-  }
-  const result = solve({
-    ...input,
-    constraints: Array.isArray(input.constraints) ? input.constraints : [],
-    settings: { ...DEFAULT_SETTINGS, ...(input.settings ?? {}) },
+  const input = parsed.value;
+  // keep the search inside the Lambda timeout with headroom for validation and serialization
+  const remaining = context.getRemainingTimeInMillis?.() ?? 30_000;
+  const maxMs = Math.max(500, Math.min(input.settings.maxMs, LIMITS.maxMs, remaining - 6000));
+  const result = solve({ ...input, settings: { ...input.settings, maxMs } });
+  result.meta.engine = 'aws-lambda';
+  result.meta.correlationId = correlationId;
+  log('solve', {
+    correlationId,
+    guests: input.guests.length,
+    tables: input.tables.length,
+    rules: input.constraints.length,
+    mode: result.meta.mode,
+    status: result.status,
+    hard: result.report.hard.length,
+    unseated: result.unseated.length,
+    computeMs: result.meta.computeMs,
+    totalMs: Date.now() - t0,
+    timedOut: result.meta.timedOut,
   });
-  return JSON.stringify(result);
+  return JSON.stringify({ ok: true, result, serverMs: Date.now() - t0, correlationId });
 };
