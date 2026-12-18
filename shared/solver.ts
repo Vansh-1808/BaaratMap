@@ -357,20 +357,26 @@ export function solve(input: SolveInput): SolveResult {
     let guard = 0;
     while ((load[t] > cap[t] || wload[t] > wcap[t]) && guard++ < 4) {
       let bestJ = -1;
+      let bestTo = from;
       let bestD = Infinity;
       for (const j of occupantsOf(t)) {
         if (j === i || keep?.has(j)) continue;
         if (wload[t] > wcap[t] && !wheel[j] && load[t] <= cap[t]) continue;
-        const dj = moveDelta(j, from);
-        if (dj < bestD) {
-          bestD = dj;
-          bestJ = j;
+        // displaced guest goes to their best other table (not necessarily where i came from)
+        for (let dest = 0; dest <= m; dest++) {
+          if (dest === t) continue;
+          const dj = moveDelta(j, dest);
+          if (dj < bestD) {
+            bestD = dj;
+            bestJ = j;
+            bestTo = dest;
+          }
         }
       }
       if (bestJ < 0) break;
       d += bestD;
       log.push([bestJ, t]);
-      apply(bestJ, from);
+      apply(bestJ, bestTo);
     }
     if (d < -1e-9) return true;
     for (let k = log.length - 1; k >= 0; k--) apply(log[k][0], log[k][1]);

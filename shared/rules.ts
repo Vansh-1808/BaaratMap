@@ -1,170 +1,256 @@
 /**
- * Offline rule parser: turns plain-English seating wishes into constraints.
- * Used when Amazon Bedrock is not configured, and as a safety net for its output.
+ * Plain-language seating wishes → reviewable rule DRAFTS.
  *
+ * Nothing here adds a rule by itself. The planner sees each draft (type, people, hard/soft,
+ * the source text) and approves, corrects or rejects it. Name resolution is done LOCALLY:
+ * Bedrock (when used) only extracts structure + name phrases from the planner's text and
+ * never receives the guest list.
+ *
+ * Supported offline: English and romanised Hindi (Hinglish) for apart / together / warm / near stage.
  *   "Keep Ramesh uncle and Suresh uncle apart"
- *   "Seat Priya with Ananya"
- *   "Dadi and Nani near the stage"
- *   "Keep Kamala Kapoor away from the door"
+ *   "Dadi ko heater ke paas bithao, aur Ramesh uncle aur Suresh uncle ko alag tables pe bithana"
  */
-import type { Constraint, Guest } from './types';
+import { z } from 'zod';
+import type { Constraint, ConstraintType, Guest, Priority } from './types';
+import { defaultPriority } from './types';
 
 const HONORIFICS = new Set([
   'uncle', 'aunty', 'auntie', 'aunt', 'ji', 'dadi', 'dada', 'nani', 'nana', 'mama', 'mami', 'chacha', 'chachi',
   'bua', 'mausi', 'mausa', 'tauji', 'taiji', 'bhaiya', 'bhai', 'didi', 'anna', 'akka', 'amma', 'appa', 'ajji', 'ajja',
-  'sir', 'madam', 'mr', 'mrs', 'ms', 'dr', 'the', 'our', 'my', 'both',
+  'sir', 'madam', 'mr', 'mrs', 'ms', 'dr', 'the', 'our', 'my', 'both', 'ko', 'ke', 'ki', 'ka', 'wale', 'wali',
 ]);
-
-const ELDER_WORDS = new Set([
-  'uncle', 'aunty', 'auntie', 'aunt', 'dadi', 'dada', 'nani', 'nana', 'mama', 'mami', 'chacha', 'chachi', 'bua',
-  'mausi', 'mausa', 'tauji', 'taiji', 'ajji', 'ajja', 'amma', 'appa',
-]);
+const KINSHIP_ELDER = new Set(['uncle', 'aunty', 'auntie', 'aunt', 'dadi', 'dada', 'nani', 'nana', 'mama', 'mami', 'chacha', 'chachi', 'bua', 'mausi', 'mausa', 'tauji', 'taiji', 'ajji', 'ajja', 'amma', 'appa']);
+const GRANDPARENT = new Set(['dadi', 'dada', 'nani', 'nana', 'ajji', 'ajja']);
 
 const norm = (s: string) =>
   s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
 
-export interface ParseResult {
-  constraints: Constraint[];
-  unmatched: string[]; // phrases or names we could not resolve
+export type DraftType = Exclude<ConstraintType, 'pin'>;
+
+export interface RuleParticipant {
+  phrase: string;
+  guestId: string | null;
+  candidates: string[]; // guest ids the phrase could mean (for the picker)
+  suggested: boolean; // guestId is a guess that needs confirmation
+}
+
+export interface RuleDraft {
+  id: string;
+  type: DraftType;
+  participants: RuleParticipant[];
+  priority: Priority;
+  priorityStated: boolean; // the text said "must" / "if possible"
+  source: string;
+  engine: 'bedrock' | 'offline' | 'manual';
+}
+
+export const draftStatus = (d: RuleDraft): 'ready' | 'needs_choice' | 'unmatched' => {
+  if (d.participants.some((p) => !p.guestId && p.candidates.length === 0)) return 'unmatched';
+  if (d.participants.some((p) => !p.guestId || p.suggested)) return 'needs_choice';
+  const ids = d.participants.map((p) => p.guestId);
+  if ((d.type === 'apart' || d.type === 'together') && new Set(ids).size < 2) return 'needs_choice';
+  return 'ready';
+};
+
+export interface DraftParse {
+  drafts: RuleDraft[];
+  unsupported: string[]; // sentences we could not understand
+  engine: 'bedrock' | 'offline';
 }
 
 let counter = 0;
-const newId = () => `c${Date.now().toString(36)}${(counter++).toString(36)}`;
+const newId = (p = 'd') => `${p}${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-/** Find the single guest a short phrase refers to. */
-export function matchGuest(phrase: string, guests: Guest[]): Guest | null {
+/** All guests a phrase could refer to, best first. */
+export function candidates(phrase: string, guests: Guest[]): { ids: string[]; suggested: string | null } {
   const raw = norm(phrase);
-  const tokens = raw.filter((t) => !HONORIFICS.has(t));
-  const words = tokens.length ? tokens : raw; // "Dadi" alone: match on the honorific itself
-  if (!words.length) return null;
-
-  let best: Guest[] = [];
-  let bestScore = 0;
-  for (const g of guests) {
-    const nameTokens = norm(`${g.name} ${g.family}`);
-    let score = 0;
-    for (const w of words) if (nameTokens.includes(w)) score++;
-    if (score === 0 || score < words.length) continue; // every word must match
-    if (score > bestScore) {
-      bestScore = score;
-      best = [g];
-    } else if (score === bestScore) best.push(g);
+  const words = raw.filter((t) => !HONORIFICS.has(t));
+  const kin = raw.filter((t) => KINSHIP_ELDER.has(t));
+  let pool: Guest[];
+  if (!words.length) {
+    // Only a relationship word ("Dadi"): never guess — offer elders (grandparent words) as choices.
+    if (!kin.length) return { ids: [], suggested: null };
+    pool = guests.filter((g) => g.tags.includes('elder'));
+    if (kin.some((k) => GRANDPARENT.has(k))) pool = pool.length ? pool : guests;
+    return { ids: pool.map((g) => g.id), suggested: null };
   }
-  if (best.length === 1) return best[0];
-  if (best.length > 1) {
-    // prefer an exact name match
-    const exact = best.filter((g) => norm(g.name).join(' ') === words.join(' '));
-    if (exact.length === 1) return exact[0];
-    // "Ramesh uncle" / "Kamala dadi" -> prefer the elder
-    if (raw.some((t) => ELDER_WORDS.has(t))) {
-      const elders = best.filter((g) => g.tags.includes('elder'));
-      if (elders.length === 1) return elders[0];
+  const scored: Array<{ g: Guest; s: number }> = [];
+  for (const g of guests) {
+    const nt = norm(`${g.name} ${g.family}`);
+    const nameTokens = norm(g.name);
+    if (!words.every((w) => nt.includes(w))) continue;
+    const s = words.filter((w) => nameTokens.includes(w)).length * 2 + (nameTokens.join(' ') === words.join(' ') ? 5 : 0) + (kin.length && g.tags.includes('elder') ? 1 : 0);
+    scored.push({ g, s });
+  }
+  scored.sort((a, b) => b.s - a.s);
+  const ids = scored.map((x) => x.g.id);
+  let suggested: string | null = null;
+  if (scored.length > 1) {
+    const exact = scored.filter((x) => norm(x.g.name).join(' ') === words.join(' '));
+    if (exact.length === 1) suggested = exact[0].g.id;
+    else if (kin.length) {
+      const elders = scored.filter((x) => x.g.tags.includes('elder'));
+      if (elders.length === 1) suggested = elders[0].g.id;
     }
   }
-  return null;
+  return { ids, suggested };
 }
 
-/** Guests a phrase could refer to (for "did you mean…" hints). */
-export function candidates(phrase: string, guests: Guest[]): Guest[] {
-  const words = norm(phrase).filter((t) => !HONORIFICS.has(t));
-  if (!words.length) return [];
-  return guests.filter((g) => {
-    const nt = norm(`${g.name} ${g.family}`);
-    return words.every((w) => nt.includes(w));
-  });
+function participant(phrase: string, guests: Guest[]): RuleParticipant {
+  const c = candidates(phrase, guests);
+  if (c.ids.length === 1) return { phrase, guestId: c.ids[0], candidates: c.ids, suggested: false };
+  // An exact, unique full-name match (no relationship word) is unambiguous, not a guess.
+  const words = norm(phrase);
+  const exact = guests.filter((g) => norm(g.name).join(' ') === words.join(' '));
+  if (exact.length === 1 && words.length >= 2) return { phrase, guestId: exact[0].id, candidates: c.ids.slice(0, 50), suggested: false };
+  return { phrase, guestId: c.suggested, candidates: c.ids.slice(0, 50), suggested: !!c.suggested };
 }
 
 function splitList(s: string): string[] {
   return s
-    .split(/\s*(?:,|\band\b|&|\+)\s*/i)
+    .split(/\s*(?:,|\band\b|\baur\b|&|\+)\s*/i)
     .map((x) => x.trim())
     .filter(Boolean);
 }
 
-export function parseRulesOffline(text: string, guests: Guest[]): ParseResult {
-  const constraints: Constraint[] = [];
-  const unmatched: string[] = [];
-  const sentences = text
-    .split(/[\n.;]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+const HARD_WORDS = /\b(must|mandatory|definitely|never|zaroor|zaroori|hona hi chahiye|bilkul)\b/i;
+const SOFT_WORDS = /\b(if possible|prefer|preferably|ideally|try to|agar ho sake|ho sake to|koshish)\b/i;
 
-  const resolve = (phrase: string): Guest | null => {
-    const g = matchGuest(phrase, guests);
-    if (!g) {
-      const c = candidates(phrase, guests);
-      unmatched.push(
-        c.length > 1
-          ? `"${phrase.trim()}" matches ${c.length} guests (${c.slice(0, 3).map((x) => x.name).join(', ')}${c.length > 3 ? '…' : ''}) — use the full name`
-          : `"${phrase.trim()}" — no guest with that name`,
-      );
-    }
-    return g;
-  };
-
-  const pairRule = (type: 'apart' | 'together', left: string, right: string, note: string) => {
-    const A = resolve(left);
-    const B = resolve(right);
-    if (A && B && A.id !== B.id) constraints.push({ id: newId(), type, a: A.id, b: B.id, note });
-  };
-
-  const groupRule = (type: 'apart' | 'together', list: string, note: string) => {
-    const people = splitList(list).map(resolve).filter((g): g is Guest => !!g);
-    for (let x = 0; x < people.length; x++)
-      for (let y = x + 1; y < people.length; y++)
-        if (people[x].id !== people[y].id)
-          constraints.push({ id: newId(), type, a: people[x].id, b: people[y].id, note });
-  };
-
-  const singleRule = (type: 'warm' | 'nearStage', list: string, note: string) => {
-    for (const p of splitList(list)) {
-      const g = resolve(p);
-      if (g) constraints.push({ id: newId(), type, guest: g.id, note });
-    }
-  };
-
-  for (const s0 of sentences) {
-    const s = s0.replace(/^(please|pls|plz)\s+/i, '');
-    let m: RegExpMatchArray | null;
-
-    if ((m = s.match(/^(?:keep|seat|put)?\s*(.+?)\s+(?:apart|separately|at (?:separate|different) tables|away from each other)$/i))) {
-      groupRule('apart', m[1], s0);
-    } else if ((m = s.match(/^(?:separate|don'?t seat|do not seat|never seat)\s+(.+?)\s+(?:with|from|near)\s+(.+)$/i))) {
-      pairRule('apart', m[1], m[2], s0);
-    } else if ((m = s.match(/^(?:separate)\s+(.+)$/i))) {
-      groupRule('apart', m[1], s0);
-    } else if ((m = s.match(/^(.+?)\s+(?:should not|shouldn'?t|must not|mustn'?t|can'?t|cannot|won'?t)\s+sit\s+(?:with|near|next to|beside)\s+(.+)$/i))) {
-      pairRule('apart', m[1], m[2], s0);
-    } else if ((m = s.match(/^(?:keep|seat|put)?\s*(.+?)\s+together$/i))) {
-      groupRule('together', m[1], s0);
-    } else if ((m = s.match(/^(.+?)\s+(?:near|close to|in front of|by|next to)\s+(?:the\s+)?(?:stage|mandap|couple)$/i))) {
-      singleRule('nearStage', m[1].replace(/^(?:keep|seat|put)\s+/i, ''), s0);
-    } else if ((m = s.match(/^(.+?)\s+(?:away from|far from|out of|not near)\s+(?:the\s+)?(?:draught|draft|door|doors|entrance|cold|wind|breeze|ac|fans?)$/i))) {
-      singleRule('warm', m[1].replace(/^(?:keep|seat|put)\s+/i, ''), s0);
-    } else if ((m = s.match(/^(?:keep|seat|put)?\s*(.+?)\s+(?:in|at)\s+(?:a\s+)?warm(?:\s+(?:spot|table|place|area))?$/i))) {
-      singleRule('warm', m[1], s0);
-    } else if ((m = s.match(/^(?:seat|put)\s+(.+?)\s+(?:with|next to|beside|alongside)\s+(.+)$/i))) {
-      pairRule('together', m[1], m[2], s0);
-    } else {
-      unmatched.push(`"${s0}" — couldn't understand this rule`);
-    }
-  }
-  return { constraints, unmatched: [...new Set(unmatched)] };
+function priorityFor(type: DraftType, text: string): { priority: Priority; stated: boolean } {
+  if (HARD_WORDS.test(text)) return { priority: 'hard', stated: true };
+  if (SOFT_WORDS.test(text)) return { priority: 'soft', stated: true };
+  return { priority: defaultPriority(type), stated: false };
 }
 
-/** Validate constraints that came from an LLM: drop anything that points at unknown guests. */
-export function sanitizeConstraints(raw: unknown, guests: Guest[]): Constraint[] {
-  if (!Array.isArray(raw)) return [];
-  const ids = new Set(guests.map((g) => g.id));
-  const out: Constraint[] = [];
-  for (const r of raw as Record<string, unknown>[]) {
-    if (!r || typeof r !== 'object') continue;
-    const note = typeof r.note === 'string' ? r.note : undefined;
-    if ((r.type === 'apart' || r.type === 'together') && ids.has(String(r.a)) && ids.has(String(r.b)) && r.a !== r.b) {
-      out.push({ id: newId(), type: r.type, a: String(r.a), b: String(r.b), note });
-    } else if ((r.type === 'warm' || r.type === 'nearStage') && ids.has(String(r.guest))) {
-      out.push({ id: newId(), type: r.type, guest: String(r.guest), note });
+const strip = (s: string) =>
+  s
+    .replace(/^(please|pls|plz|kripya|zara)\s+/i, '')
+    .replace(SOFT_WORDS, '')
+    .replace(HARD_WORDS, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(keep|seat|put|make sure|ensure)\s+/i, '')
+    .trim();
+
+/** Sentence → (type, people phrases). Returns null if not understood. */
+export function extractStructure(sentence: string): { type: DraftType; people: string[] } | null {
+  const s = strip(sentence);
+  let m: RegExpMatchArray | null;
+  const people = (x: string) => splitList(x.replace(/\s+ko$/i, '').replace(/^(the|our|my)\s+/i, ''));
+  const V = '(?:bithao|bithana|bitha do|bithaiye|bithayein|rakho|rakhna|rakhiye|baithao|baithana)';
+  // ---- Hinglish ----
+  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:alag[- ]alag|alag|door[- ]door)(?:\\s+(?:tables?|mez|jagah))?(?:\\s+(?:pe|par|mein|me))?(?:\\s+${V})?$`, 'i')))) return { type: 'apart', people: people(m[1]) };
+  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:ek|same)\\s+table\\s+(?:pe|par)\\s+(?:mat|nahi|na)\\s+${V}$`, 'i')))) return { type: 'apart', people: people(m[1]) };
+  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:ek\\s+saath|saath\\s+mein|saath|sath|ek\\s+hi\\s+table\\s+(?:pe|par))(?:\\s+${V})?$`, 'i')))) return { type: 'together', people: people(m[1]) };
+  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:heater|angeethi|garam\\s+jagah|garmi)\\s*(?:ke|ki|wali)?\\s*(?:paas|pass|nazdeek|jagah)?(?:\\s+${V})?$`, 'i')))) return { type: 'warm', people: people(m[1]) };
+  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:darwaze|darwaza|gate|hawa|thand)\\s+(?:se\\s+)?(?:door|dur)(?:\\s+${V})?$`, 'i')))) return { type: 'warm', people: people(m[1]) };
+  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:stage|mandap|manch)\\s+(?:ke\\s+)?(?:paas|pass|aage|saamne|nazdeek)(?:\\s+${V})?$`, 'i')))) return { type: 'nearStage', people: people(m[1]) };
+  // ---- English ----
+  if ((m = s.match(/^(.+?)\s+(?:apart|separately|at (?:separate|different) tables|away from each other|on different tables)$/i))) return { type: 'apart', people: people(m[1]) };
+  if ((m = s.match(/^(?:separate|don'?t seat|do not seat|never seat)\s+(.+?)\s+(?:with|from|near|and)\s+(.+)$/i))) return { type: 'apart', people: [...people(m[1]), ...people(m[2])] };
+  if ((m = s.match(/^separate\s+(.+)$/i))) return { type: 'apart', people: people(m[1]) };
+  if ((m = s.match(/^(.+?)\s+(?:should not|shouldn'?t|must not|mustn'?t|can'?t|cannot|won'?t|should never)\s+sit\s+(?:with|near|next to|beside|together with)\s+(.+)$/i))) return { type: 'apart', people: [...people(m[1]), ...people(m[2])] };
+  if ((m = s.match(/^(.+?)\s+together$/i))) return { type: 'together', people: people(m[1]) };
+  if ((m = s.match(/^(.+?)\s+(?:near|close to|in front of|by|next to)\s+(?:the\s+)?(?:stage|mandap|couple)$/i))) return { type: 'nearStage', people: people(m[1]) };
+  if ((m = s.match(/^(.+?)\s+(?:away from|far from|out of|not near)\s+(?:the\s+)?(?:draught|draft|door|doors|entrance|gate|cold|wind|breeze|ac|fans?)$/i))) return { type: 'warm', people: people(m[1]) };
+  if ((m = s.match(/^(.+?)\s+(?:near|next to|close to|by)\s+(?:a\s+|the\s+)?heaters?$/i))) return { type: 'warm', people: people(m[1]) };
+  if ((m = s.match(/^(.+?)\s+(?:in|at)\s+(?:a\s+)?warm(?:\s+(?:spot|table|place|area|seat))?$/i))) return { type: 'warm', people: people(m[1]) };
+  if ((m = s.match(/^(?:seat\s+|put\s+)?(.+?)\s+(?:with|next to|beside|alongside)\s+(.+)$/i)) && /^(seat|put)\s/i.test(sentence.trim().replace(/^(please|pls|plz)\s+/i, ''))) return { type: 'together', people: [...people(m[1]), ...people(m[2])] };
+  return null;
+}
+
+export function splitSentences(text: string): string[] {
+  return text
+    .split(/[\n.;।]+|,\s*(?=(?:aur|and|also|phir)\s)/i)
+    .map((s) => s.replace(/^\s*(?:aur|and|also|phir)\s+/i, '').trim())
+    .filter((s) => s.length > 0)
+    .slice(0, 60);
+}
+
+export function parseRuleDrafts(text: string, guests: Guest[]): DraftParse {
+  const attending = guests.filter((g) => g.rsvp !== 'no');
+  const drafts: RuleDraft[] = [];
+  const unsupported: string[] = [];
+  for (const sentence of splitSentences(text)) {
+    const st = extractStructure(sentence);
+    if (!st || !st.people.length) {
+      unsupported.push(sentence);
+      continue;
     }
+    drafts.push(buildDraft(st.type, st.people, sentence, attending, 'offline'));
   }
-  return out;
+  return { drafts, unsupported, engine: 'offline' };
+}
+
+export function buildDraft(type: DraftType, people: string[], source: string, guests: Guest[], engine: RuleDraft['engine'], priority?: Priority | null): RuleDraft {
+  const pr = priority ? { priority, stated: true } : priorityFor(type, source);
+  return {
+    id: newId(),
+    type,
+    participants: people.slice(0, 12).map((p) => participant(p, guests)),
+    priority: pr.priority,
+    priorityStated: pr.stated,
+    source: source.slice(0, 500),
+    engine,
+  };
+}
+
+/** Schema for what Bedrock is allowed to return (structure + phrases only). */
+export const BedrockRulesSchema = z.object({
+  rules: z
+    .array(
+      z.object({
+        type: z.enum(['apart', 'together', 'warm', 'nearStage']),
+        people: z.array(z.string().min(1).max(80)).min(1).max(12),
+        priority: z.enum(['hard', 'soft']).nullable().optional(),
+        source: z.string().max(500).default(''),
+      }),
+    )
+    .max(60),
+  unsupported: z.array(z.string().max(500)).max(60).default([]),
+});
+
+export function draftsFromStructured(raw: unknown, guests: Guest[]): DraftParse | null {
+  const r = BedrockRulesSchema.safeParse(raw);
+  if (!r.success) return null;
+  const attending = guests.filter((g) => g.rsvp !== 'no');
+  return {
+    drafts: r.data.rules.map((x) => buildDraft(x.type, x.people, x.source, attending, 'bedrock', x.priority ?? null)),
+    unsupported: r.data.unsupported,
+    engine: 'bedrock',
+  };
+}
+
+/** Approved drafts → constraints (groups become pairwise rules). Throws if a draft is not ready. */
+export function draftToConstraints(d: RuleDraft): Constraint[] {
+  if (draftStatus(d) !== 'ready') throw new Error('Rule still needs a choice');
+  const ids = [...new Set(d.participants.map((p) => p.guestId!))];
+  const note = d.source;
+  if (d.type === 'apart' || d.type === 'together') {
+    const out: Constraint[] = [];
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) out.push({ id: newId('c'), type: d.type, a: ids[i], b: ids[j], priority: d.priority, note });
+    return out;
+  }
+  return ids.map((g) => ({ id: newId('c'), type: d.type, guest: g, priority: d.priority, note }) as Constraint);
+}
+
+// ------------------------------------------------------------------
+// v1 compatibility (legacy regression suite): auto-accept only fully resolved drafts.
+export interface ParseResult {
+  constraints: Constraint[];
+  unmatched: string[];
+}
+export function parseRulesOffline(text: string, guests: Guest[]): ParseResult {
+  const p = parseRuleDrafts(text, guests);
+  const constraints: Constraint[] = [];
+  const unmatched = [...p.unsupported];
+  for (const d of p.drafts) {
+    if (draftStatus(d) === 'ready') constraints.push(...draftToConstraints(d));
+    else unmatched.push(d.source);
+  }
+  return { constraints, unmatched };
+}
+export function matchGuest(phrase: string, guests: Guest[]): Guest | null {
+  const c = candidates(phrase, guests);
+  return c.ids.length === 1 ? guests.find((g) => g.id === c.ids[0]) ?? null : null;
 }
