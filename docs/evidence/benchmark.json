@@ -1,0 +1,114 @@
+{
+  "env": "Linux 6.18.44-fc-v2836 · Intel(R) Xeon(R) Processor @ 2.30GHz ×2 · Node v22.23.5 · 2026-12-18T11:46:19.828Z",
+  "solve": [
+    {
+      "scenario": "T02 synthetic small event",
+      "guests": 100,
+      "runs": 7,
+      "medianMs": 86,
+      "p95Ms": 102,
+      "maxMs": 102,
+      "complete": "7/7",
+      "valid": "7/7",
+      "notes": "heap ≤ 14 MB"
+    },
+    {
+      "scenario": "T01 original sample + venue (428 attending)",
+      "guests": 428,
+      "runs": 7,
+      "medianMs": 652,
+      "p95Ms": 771,
+      "maxMs": 771,
+      "complete": "7/7",
+      "valid": "7/7",
+      "notes": "heap ≤ 22 MB"
+    },
+    {
+      "scenario": "T03 synthetic 1,000 guests",
+      "guests": 1000,
+      "runs": 7,
+      "medianMs": 869,
+      "p95Ms": 1105,
+      "maxMs": 1105,
+      "complete": "7/7",
+      "valid": "7/7",
+      "notes": "heap ≤ 32 MB"
+    },
+    {
+      "scenario": "T03 synthetic 2,000 guests (API limit)",
+      "guests": 2000,
+      "runs": 3,
+      "medianMs": 4153,
+      "p95Ms": 4410,
+      "maxMs": 4410,
+      "complete": "3/3",
+      "valid": "3/3",
+      "notes": "heap ≤ 27 MB"
+    }
+  ],
+  "repair": [
+    {
+      "incident": "T09 occupied accessible table loses access",
+      "minDisruptionMoved": 3,
+      "maxComfortMoved": 241,
+      "freshMoved": 400,
+      "retention": "99.3%",
+      "status": "FEASIBLE_COMPLETE",
+      "ms": 1578
+    },
+    {
+      "incident": "T10 family cancels + late family of 5",
+      "minDisruptionMoved": 0,
+      "maxComfortMoved": 0,
+      "freshMoved": 395,
+      "retention": "100.0%",
+      "status": "FEASIBLE_COMPLETE",
+      "ms": 1453
+    },
+    {
+      "incident": "T11 late couple (no cancellation)",
+      "minDisruptionMoved": 0,
+      "maxComfortMoved": 0,
+      "freshMoved": 418,
+      "retention": "100.0%",
+      "status": "FEASIBLE_COMPLETE",
+      "ms": 1553
+    },
+    {
+      "incident": "T12 20 cancellations",
+      "minDisruptionMoved": 0,
+      "maxComfortMoved": 5,
+      "freshMoved": 394,
+      "retention": "100.0%",
+      "status": "FEASIBLE_COMPLETE",
+      "ms": 1080
+    },
+    {
+      "incident": "T08 heater H1 fails",
+      "minDisruptionMoved": 0,
+      "maxComfortMoved": 0,
+      "freshMoved": 399,
+      "retention": "100.0%",
+      "status": "FEASIBLE_COMPLETE",
+      "ms": 1650
+    },
+    {
+      "incident": "T14 heater H3 fails + late family of 3",
+      "minDisruptionMoved": 0,
+      "maxComfortMoved": 1,
+      "freshMoved": 406,
+      "retention": "100.0%",
+      "status": "FEASIBLE_COMPLETE",
+      "ms": 1513
+    },
+    {
+      "incident": "T13 family cancels + an occupied table closes",
+      "minDisruptionMoved": 9,
+      "maxComfortMoved": 11,
+      "freshMoved": 380,
+      "retention": "97.8%",
+      "status": "FEASIBLE_COMPLETE",
+      "ms": 1339
+    }
+  ]
+}

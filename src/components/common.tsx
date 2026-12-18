@@ -140,10 +140,10 @@ export function MetricsGrid({ m, compact }: { m: Metrics; compact?: boolean }) {
   const items: Array<{ k: string; v: string; sub?: string; tone?: 'ok' | 'warn' | 'bad' }> = [
     { k: 'Seated', v: `${m.assigned}/${m.attending}`, sub: pct(m.assigned, m.attending), tone: m.unseated ? 'bad' : 'ok' },
     { k: 'Seat units', v: `${m.seatUnitsUsed}/${m.seatUnitsAvailable}`, sub: 'used / available' },
-    { k: 'Wheelchair users at verified access', v: m.wheelchair.total ? `${m.wheelchair.compliant}/${m.wheelchair.total}` : 'N/A', sub: m.wheelchair.unseated ? `${m.wheelchair.unseated} unseated` : undefined, tone: m.wheelchair.total && m.wheelchair.compliant < m.wheelchair.total ? 'bad' : 'ok' },
+    { k: 'Wheelchair users at verified access', v: m.wheelchair.total ? `${m.wheelchair.compliant}/${m.wheelchair.total}` : 'N/A', sub: m.wheelchair.unseated ? `${m.wheelchair.unseated} unseated` : undefined, tone: !m.wheelchair.total ? undefined : m.wheelchair.compliant < m.wheelchair.total ? 'bad' : 'ok' },
     { k: 'Elders in warm zones', v: m.elders.total ? `${m.elders.warm}/${m.elders.total}` : 'N/A', sub: `${m.elders.normal} normal · ${m.elders.draughty} draughty${m.elders.unseated ? ` · ${m.elders.unseated} unseated` : ''}`, tone: m.elders.draughty ? 'warn' : 'ok' },
     { k: 'Families fully together', v: m.families.total ? `${m.families.together}/${m.families.total}` : 'N/A', sub: `${m.families.unavoidableSplit} too big for one table · ${m.families.intentionallySeparated} split by a rule` },
-    { k: 'Mandatory rules met', v: m.constraints.hardTotal ? `${m.constraints.hardMet}/${m.constraints.hardTotal}` : 'N/A', tone: m.constraints.hardMet < m.constraints.hardTotal ? 'bad' : 'ok' },
+    { k: 'Mandatory rules met', v: m.constraints.hardTotal ? `${m.constraints.hardMet}/${m.constraints.hardTotal}` : 'N/A', tone: !m.constraints.hardTotal ? undefined : m.constraints.hardMet < m.constraints.hardTotal ? 'bad' : 'ok' },
     { k: 'Preferences met', v: m.constraints.softTotal ? `${m.constraints.softMet}/${m.constraints.softTotal}` : 'N/A' },
   ];
   if (m.stability)

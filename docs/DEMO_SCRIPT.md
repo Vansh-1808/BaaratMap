@@ -1,20 +1,16 @@
-# 3-minute demo video script
+# Three-minute demo script
 
-Record at 1440p or 1080p with the browser at about 90% zoom. Use the deployed Amplify URL so the badge shows "Connected to AWS". Keep the voiceover natural; this is a guide, not something to read word for word.
+Record on the **deployed** app if the AWS checklist in `DEPLOYMENT.md` has passed. If it has not, record in local demo mode and **say so on screen** ("running in the browser; AWS backend not shown"). Use the fictional sample only. Show real numbers from the screen; do not quote numbers you did not see.
 
-| Time | On screen | Say |
+| Time | Show | Say (natural, not word for word) |
 |---|---|---|
-| 0:00–0:20 | Title slide or app header | "December means wedding season, and every wedding has the same last-night panic: 400 guests, grandparents by the cold entrance, a wheelchair squeezed between chairs, and two uncles who must *not* share a table. This is Shaadi Seating Solver." |
-| 0:20–0:40 | Click **Load sample wedding**, scroll the guest list | "Here's a real-sized guest list: 428 attending, with families, elders, VIPs, kids and wheelchair users. You can upload your own CSV too." |
-| 0:40–1:00 | **Hall** tab: show warm / draughty colours, click a table | "The hall has the stage at the front and the entrance at the back, where the December wind comes in, so those tables are marked draughty. Aisle tables are wheelchair accessible. You can click any table to change it." |
-| 1:00–1:30 | **Rules** tab: show the four wishes, click **Understand rules** | "Families don't write rules in JSON, they say 'keep Ramesh uncle and Suresh uncle apart'. Amazon Bedrock turns that into structured rules. It knows 'uncle' is an honorific, and if a name could be several people it asks instead of guessing." |
-| 1:30–2:00 | Click **Solve seating**. Point at stats, then search "Kamath" | "One click, and 428 guests are seated in about 200 milliseconds on AWS Lambda. Zero hard problems: every wheelchair is at an accessible table, grandparents are in the warm zone near the stage, and the two Kamath uncles are at different tables." |
-| 2:00–2:15 | Report panel | "It's honest about compromises. The 16-member Kapoor family can't fit at one 10-seat table, so it tells you exactly where they are." |
-| 2:15–2:40 | Guests tab: add "Mohan Bhat" and "Leela Bhat" (same family), set one family to **No**, click **Re-solve, keep seats stable**, search "Bhat (Late)" | "Now the classic: a couple confirms the night before and another family cancels. Re-solve keeps everyone else where they were. Only the people who had to move are highlighted, so the printed chart needs a tiny fix, not a redo." |
-| 2:40–2:55 | Quick architecture diagram (README) | "Under the hood: Amplify Gen 2 hosting, AppSync and DynamoDB for saved plans, Lambda for our simulated-annealing optimiser, and Bedrock Nova for the language understanding." |
-| 2:55–3:00 | Save plan / Export CSV | "Save it, export it for the caterer, print it. Warm grandparents, happy uncles. Thank you!" |
+| 0:00–0:20 | Welcome → **Try a sample wedding**; guest counts | "A December wedding: 428 guests, 43 elders, 5 wheelchair users, an open gate and six heaters. Seating them by hand takes evenings — and it all breaks when RSVPs change on the day." |
+| 0:20–0:45 | **Venue**: heat glow, the gate's cold zone, click a table to show its comfort breakdown and ♿✓ verified; toggle a heater off and on | "Each table gets a comfort estimate from heaters and the gate draught — an estimate, not a thermometer. Accessible tables only count once someone has checked the route on site." |
+| 0:45–1:10 | **Rules**: the Hinglish line → Read wishes → "Dadi" asks *who?* → pick → approve | "Families say it like this. Bedrock reads only this text, never the guest list. 'Dadi' could be many people, so it asks instead of guessing. Nothing applies until I approve." |
+| 1:10–1:35 | **Seating** → Generate; point at the run line (engine + ms), 428/428, 5/5 wheelchair, uncles' tables via search | "Every plan is checked by an independent validator. If something can't be met, a card says exactly why, and fixes are simulated before I apply them." |
+| 1:35–2:15 | **Publish** → **Wedding day**: Heater failed + late family of 3 → Preview → two options, ringed tables, staff change list → Approve → Publish | "Heater down, a family arrives late. A fresh re-solve would move about 400 people. Minimum disruption moves only who it must — here's the change list for the staff." |
+| 2:15–2:35 | Phone: scan QR → table, directions, map; reload after republish | "Guests scan their household's QR and see only their own table from the published version — drafts never leak." |
+| 2:35–2:55 | Architecture diagram; status badge / CloudWatch request id (only if deployed) | "Cognito, AppSync, Lambda, DynamoDB and Bedrock — with owner-only data and a public endpoint that can only answer one household's question." |
+| 2:55–3:00 | Closing | "Every guest deserves a seat that feels like it was chosen for them." |
 
-**Tips**
-- Do one full rehearsal first. Keep the sample loaded so nothing is slow on camera.
-- Mute notifications, and hide the bookmarks bar.
-- If Bedrock isn't enabled, the built-in parser still works. In that case just say "rules are parsed", not "Bedrock".
+Rehearse once. Clear local data before recording. Mute notifications.

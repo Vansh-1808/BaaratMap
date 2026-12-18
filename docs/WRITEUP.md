@@ -1,43 +1,44 @@
-# Shaadi Seating Solver: project write-up
+# Shaadi Seating Solver — competition write-up
 
-## Inspiration
-Every December our families go to at least three weddings. The seating chart always gets made the night before, on paper. The grandparents end up by the gate in the cold wind, a wheelchair gets squeezed between chairs, and somebody seats two uncles who haven't spoken since 2009 at the same table. Then a family of five confirms at 11 pm and the chart has to be redone.
+## Idea and impact
+Indian winter weddings seat hundreds of guests on lawns and in tents where the cold is real. Grandparents end up by the gate, a wheelchair is squeezed between chairs with no route, and two uncles who don't speak share a table. Then RSVPs change on the day and the chart is redone by hand, or a tool reshuffles everyone and the printed chart and place cards become useless.
 
-The issue isn't a missing spreadsheet. It's a constraint problem with hundreds of guests and rules that only exist in people's heads. We wanted a tool where a family member can type those rules the way they'd say them and get a seating plan that works.
+Shaadi Seating Solver keeps the people most at risk (elderly and wheelchair users) safe and comfortable, respects family rules written the way families say them, and replans **with minimum disruption** when things change. The sample wedding and all scenarios use fictional, synthetic data. We have not yet run sessions with real planners and do not claim user results.
 
-## What it does
-Shaadi Seating Solver turns a guest list, a hall layout and plain-English wishes into an optimised seating plan:
+## Built on AWS
+- **Amplify Gen 2**: TypeScript infrastructure and hosting (`amplify.yml` runs typecheck and tests before deploying).
+- **Cognito**: planner accounts.
+- **AppSync + DynamoDB**: events, immutable plan versions and hashed invitation tokens. Reads are owner-only; all writes go through a Lambda that checks ownership and revisions.
+- **Lambda**:
+  - **solve-seating**: bounded, validated optimizer
+  - **plan-ops**: save, publish with server-side re-validation, rollback, invitations
+  - **guest-lookup**: the only public operation; an opaque token returns one household's tables
+  - **parse-rules**: calls **Amazon Bedrock (Nova Lite)**
+- **Bedrock** sees only the planner's own wish text, never the guest list. IAM is scoped to the Nova Lite inference profile.
+- Structured **CloudWatch** logs carry counts and timings, with no names, rule text or tokens.
+- **Honest status:** the full backend synthesizes (CDK), but we had not deployed it at the time of writing. The app shows "AWS ✓" only after a real cloud call succeeds; otherwise it labels browser execution as such.
 
-- **Winter-aware.** Tables are marked *warm*, *normal* or *draughty* (by the entrance or open side). Elders and anyone with a "keep warm" wish are kept out of draughty tables.
-- **Accessible.** Wheelchair users take two seats' worth of space and only go to aisle tables with room for the chair.
-- **Plain-English rules.** "Keep Ramesh uncle and Suresh uncle apart", "Dadi near the stage" and "Seat Rohan with Aarav" are turned into structured rules by **Amazon Bedrock (Nova Lite)**. It understands Indian honorifics, and if a name matches several guests it asks rather than guessing.
-- **Honest reports.** If something can't be met, it says so: "Kapoor family (16) is bigger than one table, seated across T1, T2, T5", or "3 guests could not be seated, add a table". Hard rules are never broken quietly.
-- **Last-minute RSVPs.** Re-solving keeps everyone else where they were and only moves the few guests it has to. Moved guests are highlighted so the printed chart only needs a small fix.
-- Save plans to DynamoDB, export a CSV for the caterer, or print the hall chart.
+## Design and usability
+- A six-step guided flow and one-click **sample wedding**.
+- An interactive **winter comfort map** with heaters, draught and verified-access markers.
+- **Draft rule cards** with an ambiguity picker: "Dadi" alone is never guessed.
+- **Conflict cards** with fixes that are simulated before applying, and venue fixes that require an on-site confirmation.
+- A **wedding-day command centre** with two evaluated options, a before/after map and a printable staff change list.
+- A mobile **guest page** opened by QR code.
+- Keyboard operable, labelled controls, responsive at 390 / 1024 / 1440 px (checked automatically).
 
-## How we built it
-- **Frontend:** React + TypeScript (Vite), hosted on **AWS Amplify Hosting**.
-- **Backend:** **AWS Amplify Gen 2**. The whole backend is defined in TypeScript: an **AWS AppSync** GraphQL API, **Amazon DynamoDB** for saved plans, and two **AWS Lambda** functions.
-  - `solve-seating` runs the optimiser.
-  - `parse-rules` calls **Amazon Bedrock** through the Converse API, then checks the model's JSON so it can only refer to real guest IDs.
-- **Optimiser (our own, no solver library):**
-  - Hard rules (capacity, wheelchair access, keep-apart) carry a large penalty. Soft rules (warm spots, near stage, families together, VIPs, not moving people when re-solving) are weighted.
-  - It starts with a greedy placement and improves it with **simulated annealing**. The steps are single moves, swaps, and *family block moves* that bring a whole family to one table.
-  - Cost changes are computed incrementally, so 430 guests and about 600,000 steps take roughly 0.2 seconds.
-  - A final polish uses *eviction moves*, which seat someone at a full table and move the cheapest-to-move person out. This is what makes wheelchair placements and late arrivals work.
-- The same solver code runs in Lambda and in the browser, so the app works offline and falls back gracefully if the cloud call fails.
+## Execution
+- **Independent validator:** every plan, including manual edits and plans sent by clients, is checked by code separate from the optimizer. Only complete, current, valid plans publish.
+- **Explicit statuses:** complete / incomplete / no plan / invalid / timeout. Unseated guests carry a **proven** or **heuristic** reason.
+- **Measured** on synthetic fixtures (local machine, not AWS):
+  - the 428-guest sample: 428/428 seated, median 0.65 s
+  - 1,000 guests: median 0.87 s
+  - blocked accessible aisle: **3 moves vs 105** for the original repair and **400** for a fresh re-solve
+  - seven wedding-day incidents: **0–9 moves** (97.8–100% kept their table) vs 380–418 for a re-solve
+- **Tests:** 83 unit/integration tests, the original regression suite and 13 end-to-end browser tests pass. They cover owner isolation, publish protection, stale-plan blocking, token scoping, CSV injection, Hinglish rules and the full sample → publish → QR → emergency → republish journey.
 
-## Challenges
-- **Wheelchairs break simple swaps.** A wheelchair user needs two seats, so swapping them with one person overflows the table. Eviction moves fixed this.
-- **Big families.** A 16-person family can't fit at a 10-seat table. Pairwise "together" weights normalised by table size keep them on two or three tables instead of six.
-- **Stability vs. quality when re-solving.** Re-running the optimiser from scratch reshuffles the whole hall. Making "moved from previous table" a cost turned that into a trade-off we can tune.
-- **LLM safety.** The model could invent guest IDs. Every rule it returns is validated against the guest list, and anything it can't resolve is shown to the user.
-
-## What we learned
-How to turn messy social rules into an optimisation model, how to choose penalty weights so explicit wishes beat defaults, and how quickly Amplify Gen 2 gets a typed full-stack app onto AWS.
+## Limitations
+Comfort is an estimate, not a temperature. Accessibility is only as good as the on-site verification. The heuristic cannot prove infeasibility except through prechecks. Cloud behaviour still needs verifying on a deployed sandbox, and no real-user feedback has been collected yet.
 
 ## What's next
-Drag-and-drop overrides with pinned guests, diet-aware tables (Jain / veg / no onion-garlic) for caterers, WhatsApp "your table is T12" messages, and seat-level placement.
-
-## Built with
-AWS Amplify Gen 2 · AWS AppSync · AWS Lambda · Amazon DynamoDB · Amazon Bedrock (Nova Lite) · React · TypeScript · Vite
+Deploy and verify on AWS, sessions with 2–3 real planners, CloudWatch alarms and throttling, drag-and-drop guest moves, and weather-informed exposure.

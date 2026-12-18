@@ -1,0 +1,18 @@
+
+Running 13 tests using 1 worker
+
+  ✓   1 tests/e2e/journey.spec.ts:4:1 › T01/T26/B03/B06 sample → rules → validate → publish → guest QR → emergency → republish (14.0s)
+  ✓   2 tests/e2e/safety.spec.ts:4:1 › T19 edit after solve → plan marked out of date and publication blocked (1.8s)
+  ✓   3 tests/e2e/safety.spec.ts:17:1 › C02/T20 manual move of a wheelchair user to an inaccessible table is rejected by the validator (2.0s)
+  ✓   4 tests/e2e/safety.spec.ts:36:1 › T20 valid manual move creates a new draft version; rollback creates another (2.0s)
+  ✓   5 tests/e2e/safety.spec.ts:53:1 › B04 conflict card: unverified access → preview fix → requires on-site confirmation → applies verified plan (2.9s)
+  ✓   6 tests/e2e/safety.spec.ts:73:1 › T25 invalid / malformed invitation tokens are refused without detail (291ms)
+  ✓   7 tests/e2e/safety.spec.ts:80:1 › T17 malformed CSV import shows row-numbered problems before anything changes (545ms)
+  ✓   8 tests/e2e/safety.spec.ts:93:1 › A05 repeated clicks do not start overlapping solves (1.6s)
+  ✓   9 tests/e2e/ux.spec.ts:5:3 › T28 no horizontal page overflow at 390px (welcome, venue, seating) (1.6s)
+  ✓  10 tests/e2e/ux.spec.ts:5:3 › T28 no horizontal page overflow at 1024px (welcome, venue, seating) (1.7s)
+  ✓  11 tests/e2e/ux.spec.ts:5:3 › T28 no horizontal page overflow at 1440px (welcome, venue, seating) (1.7s)
+  ✓  12 tests/e2e/ux.spec.ts:19:1 › T28 keyboard-only: start sample, select and move a table with arrow keys (752ms)
+  ✓  13 tests/e2e/ux.spec.ts:40:1 › T28 every button and form control has an accessible name (814ms)
+
+  13 passed (32.8s)

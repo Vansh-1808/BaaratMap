@@ -1,0 +1,4 @@
+# Credential / personal-data scan (2026-12-18T11:50:58Z)
+Patterns: AKIA keys, aws_secret_access_key, private keys, Slack/GitHub/OpenAI-style tokens over all tracked files → no matches.
+Tracked sensitive files (amplify_outputs.json, .env, credentials): none (amplify_outputs.json is git-ignored).
+Personal names from the original project owner: none.

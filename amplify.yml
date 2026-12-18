@@ -1,9 +1,17 @@
 version: 1
 backend:
   phases:
+    preBuild:
+      commands:
+        - nvm install 22 && nvm use 22
     build:
       commands:
+        # `npm ci` currently fails lockfile validation inside the Amplify CLI dependency tree
+        # (see docs/TEST_REPORT.md, known issues); install from the committed lockfile instead.
         - npm install --cache .npm --prefer-offline --no-audit --no-fund
+        # mandatory local checks before anything is provisioned
+        - npm run typecheck
+        - npm test
         - npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID
 frontend:
   phases:
@@ -17,4 +25,18 @@ frontend:
   cache:
     paths:
       - .npm/**/*
-      - node_modules/**/*
+  customHeaders:
+    - pattern: '**/*'
+      headers:
+        - key: 'Referrer-Policy'
+          value: 'no-referrer'
+        - key: 'X-Content-Type-Options'
+          value: 'nosniff'
+        - key: 'X-Frame-Options'
+          value: 'DENY'
+        - key: 'Permissions-Policy'
+          value: 'camera=(), microphone=(), geolocation=()'
+    - pattern: 'index.html'
+      headers:
+        - key: 'Cache-Control'
+          value: 'no-store'

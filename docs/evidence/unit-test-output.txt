@@ -1,0 +1,143 @@
+parsed constraints: apart, nearStage, nearStage, warm, together | unmatched: [ 'Some sentence the parser cannot read' ]
+PASS  apart rule parsed
+PASS  near-stage rules parsed
+PASS  warm rule parsed
+PASS  together rule parsed
+PASS  unreadable sentence reported
+stats {
+  seatedGuests: 428,
+  seatsUsed: 433,
+  seatsAvailable: 440,
+  familiesTogether: 66,
+  familiesTotal: 75,
+  eldersWarm: 39,
+  eldersTotal: 43,
+  ms: 580
+} score 2438
+issues: [soft] Kapoor (Groom family) family (16) is larger than one table — seated across Table 1, Table 4, Table 10, Table 9, Table 16.
+  [soft] Iyer (Bride family) family (12) is larger than one table — seated across Table 33, Table 37, Table 39.
+  [soft] Kamath family is split across Table 16, Table 17 because of a keep-apart rule.
+  [soft] Jain (Udupi) family (15) is larger than one table — seated across Table 8, Table 14, Table 7.
+  [soft] Menon (Chennai) family (14) is larger than one table — seated across Table 43, Table 44, Table 37.
+  [soft] Pillai (Bengaluru) family (13) is larger than one table — seated across Table 25, Table 32, Table 31.
+  [soft] Mallya (Delhi) family (5) is split across Table 3, Table 9.
+  [soft] Sharma (Mangaluru) family (7) is split across Table 34, Table 40.
+PASS  no hard violations
+PASS  everyone seated
+PASS  uncles at different tables
+PASS  Kamala Kapoor near the stage (Table 1)
+PASS  Gopal Kapoor near the stage (Table 4)
+PASS  Saraswati Iyer away from the door (Table 33, warm)
+PASS  Rohan Kamath seated with Aarav Kapoor
+PASS  Kamala Kapoor (wheelchair) at accessible Table 1
+PASS  Krishnan Iyer (wheelchair) at accessible Table 37
+PASS  Rajesh Pillai 4 (wheelchair) at accessible Table 25
+PASS  Vinod Hegde 3 (wheelchair) at accessible Table 12
+PASS  Anil Rao (wheelchair) at accessible Table 37
+PASS  no table over capacity
+cancelling Kulkarni (Pune)
+re-solve: moved 0, ms 781, hard 0
+PASS  re-solve has no hard violations
+PASS  re-solve moves only a few people
+PASS  late family seated together-ish
+late couple: moved 0
+PASS  late couple seated together
+PASS  late couple re-solve has no hard violations
+PASS  too-small hall reports unseated guests
+
+All checks passed
+
+ RUN  v2.1.9 /home/claude/shaadi-seating-solver
+
+ ✓ tests/b-core.test.ts > B01 comfort model > score falls monotonically as a table gets closer to the entrance
+ ✓ tests/b-core.test.ts > B01 comfort model > score rises monotonically with heater proximity and is capped at 100
+ ✓ tests/b-core.test.ts > B01 comfort model > heater failure lowers only the tables in its radius
+ ✓ tests/b-core.test.ts > B01 comfort model > planner override wins and open-air uncovered tables lose comfort
+ ✓ tests/b-core.test.ts > B02 solver tiers, locks, caregivers > pinned guest never moves, even in a repair 1691ms
+ ✓ tests/b-core.test.ts > B02 solver tiers, locks, caregivers > caregiver pairing (hard together) is enforced 727ms
+ ✓ tests/b-core.test.ts > B02 solver tiers, locks, caregivers > a soft preference can never beat a mandatory rule
+ ✓ tests/b-core.test.ts > B02 solver tiers, locks, caregivers > same seed → same plan; safety holds across 8 seeds 6098ms
+ ✓ tests/b-core.test.ts > B02 solver tiers, locks, caregivers > zero available seats → incomplete with proven reason, not a crash
+ ✓ tests/b-core.test.ts > B02 solver tiers, locks, caregivers > large families stay compact (split across few tables) 774ms
+ ✓ tests/b-core.test.ts > B03 emergency repair > base sample with venue model is complete and valid
+ ✓ tests/b-core.test.ts > B03 emergency repair > T10 late family of 5 after a cancellation: ≥95% retained 977ms
+ ✓ tests/b-core.test.ts > B03 emergency repair > T11 late couple without cancellation: few moves, couple together 786ms
+ ✓ tests/b-core.test.ts > B03 emergency repair > T09 occupied accessible table loses access: repair beats fresh solve 1529ms
+ ✓ tests/b-core.test.ts > B03 emergency repair > T08 heater failure + T14 simultaneous late family: valid repair, affected tables listed 992ms
+ ✓ tests/b-core.test.ts > B03 emergency repair > T13 table removed: its guests are relocated or reported, never lost silently 1218ms
+ ✓ tests/b-core.test.ts > B03 emergency repair > T12 20 cancellations: nonattendees removed, others stable 688ms
+ ✓ tests/b-core.test.ts > B03 emergency repair > no-op repair moves nobody 770ms
+ ✓ tests/b-core.test.ts > B03 emergency repair > infeasible repair (all access blocked) is reported, not hidden 845ms
+ ✓ tests/b-core.test.ts > B04 conflict cards > enough seats but no verified access → access card with verify fix that simulates to a verified plan 1045ms
+ ✓ tests/b-core.test.ts > B04 conflict cards > contradiction card offers to soften/remove the rule; never auto-relaxes
+ ✓ tests/b-core.test.ts > B04 conflict cards > cold-zone shortage for mandatory warmth → card with heater fix 518ms
+ ✓ tests/b-core.test.ts > B04 conflict cards > applyFix(addTable) creates an UNVERIFIED table
+ ✓ tests/b-core.test.ts > B05 rule drafts > English rules become ready drafts with correct default priorities
+ ✓ tests/b-core.test.ts > B05 rule drafts > Hinglish: "Dadi ko heater ke paas bithao, aur Ramesh uncle aur Suresh uncle ko alag tables pe bithana"
+ ✓ tests/b-core.test.ts > B05 rule drafts > more Hinglish forms and stated priority words
+ ✓ tests/b-core.test.ts > B05 rule drafts > same first name → needs a choice (no silent guess); unknown name → unmatched
+ ✓ tests/b-core.test.ts > B05 rule drafts > self-pair is not ready; unsupported text is surfaced
+ ✓ tests/b-core.test.ts > B05 rule drafts > Bedrock-shaped output is schema-checked; malformed or hostile output is rejected
+ ✓ tests/b-core.test.ts > B05 rule drafts > a hostile guest name cannot change the parse (names are data, never instructions)
+ ✓ tests/b-core.test.ts > B05 rule drafts > group of three apart → 3 pairwise hard rules
+ ✓ tests/b-core.test.ts > A05 versions and publication gate + B06 invitations > complete validated plan publishes; stale plan does not
+ ✓ tests/b-core.test.ts > A05 versions and publication gate + B06 invitations > a forged assignment cannot publish (revalidated server-side)
+ ✓ tests/b-core.test.ts > A05 versions and publication gate + B06 invitations > concurrent edit with a stale revision is rejected
+ ✓ tests/b-core.test.ts > A05 versions and publication gate + B06 invitations > invitation tokens: 256-bit, hashed, scoped; wrong/expired/revoked denied; guest sees only their household
+ ✓ tests/a06-ops.test.ts > T24 isolation between owners > user B cannot list, read, edit, version, publish, invite or delete user A’s event
+ ✓ tests/a06-ops.test.ts > T24 isolation between owners > unauthenticated calls are rejected
+ ✓ tests/a06-ops.test.ts > T24 isolation between owners > owner comes from the identity, never from client data
+ ✓ tests/a06-ops.test.ts > A02 at the API boundary > invalid payloads are rejected with field errors and never stored
+ ✓ tests/a06-ops.test.ts > A05 revisions and publication (server-side) > stale revision → CONFLICT (concurrent edit)
+ ✓ tests/a06-ops.test.ts > A05 revisions and publication (server-side) > version report is recomputed server-side; forged incomplete plan cannot publish
+ ✓ tests/a06-ops.test.ts > A05 revisions and publication (server-side) > an edit after solving makes the version stale and unpublishable
+ ✓ tests/a06-ops.test.ts > A05 revisions and publication (server-side) > publish → new version supersedes; rollback creates a new version, history intact 375ms
+ ✓ tests/a06-ops.test.ts > T25/T26 guest lookup > valid token sees their table; wrong/malformed/revoked denied; draft changes do not leak; republish updates 571ms
+ ✓ tests/a06-ops.test.ts > T25/T26 guest lookup > expired token denied
+stdout | tests/a06-ops.test.ts > DynamoDB item size budget > the 428-guest event and a plan version fit under the 380 KB budget
+item sizes: event 59524 B, version 73112 B
+
+ ✓ tests/a06-ops.test.ts > T25/T26 guest lookup > stored invitation holds only a hash, never the token
+ ✓ tests/a06-ops.test.ts > DynamoDB item size budget > the 428-guest event and a plan version fit under the 380 KB budget
+ ✓ tests/a03-validator.test.ts > validateAssignment (independent of the optimizer) > T01: the solver result for the original sample validates independently 555ms
+ ✓ tests/a03-validator.test.ts > validateAssignment (independent of the optimizer) > detects guests seated twice / unknown / not attending / missing
+ ✓ tests/a03-validator.test.ts > validateAssignment (independent of the optimizer) > detects capacity overflow using seat units (wheelchair = 2)
+ ✓ tests/a03-validator.test.ts > validateAssignment (independent of the optimizer) > wheelchair users need a VERIFIED accessible table with a free wheelchair space
+ ✓ tests/a03-validator.test.ts > validateAssignment (independent of the optimizer) > forbidden pair at the same table and broken lock are hard violations
+ ✓ tests/a03-validator.test.ts > validateAssignment (independent of the optimizer) > mandatory warmth is hard, ordinary warmth wish is soft
+ ✓ tests/a03-validator.test.ts > validateAssignment (independent of the optimizer) > a closed (inactive) table cannot hold guests
+ ✓ tests/a03-validator.test.ts > validateAssignment (independent of the optimizer) > tampered client result: a forged "valid" plan is rejected 780ms
+ ✓ tests/a03-validator.test.ts > solver always returns a validated plan > no tables → NO_FEASIBLE_PLAN_FOUND with a proven reason
+ ✓ tests/a03-validator.test.ts > solver always returns a validated plan > lock conflict: guest locked to a closed table is unseated with the exact reason
+ ✓ tests/a03-validator.test.ts > solver always returns a validated plan > mandatory warm with no warm tables → warm guest unseated (proven), never seated cold
+ ✓ tests/a03-validator.test.ts > solver always returns a validated plan > forced incomplete result (too few seats) is FEASIBLE_INCOMPLETE and quantified
+ ✓ tests/a03-validator.test.ts > A04 diagnosis and metrics (audit cases) > T04: no accessible tables → explicit accessibility cause, not a generic shortage 454ms
+ ✓ tests/a03-validator.test.ts > A04 diagnosis and metrics (audit cases) > unverified accessible tables are reported as a venue verification issue 430ms
+ ✓ tests/a03-validator.test.ts > A04 diagnosis and metrics (audit cases) > T07: all tables cold → elders counted in draughty, zero hard problems, metrics exact 742ms
+ ✓ tests/a03-validator.test.ts > A04 diagnosis and metrics (audit cases) > T06: insufficient seats are quantified 551ms
+ ✓ tests/a03-validator.test.ts > A04 diagnosis and metrics (audit cases) > family partly unseated is not counted as together; denominators include unseated elders
+ ✓ tests/a03-validator.test.ts > A04 diagnosis and metrics (audit cases) > contradictory rules are reported (together + apart; group bigger than any table)
+ ✓ tests/a03-validator.test.ts > A04 diagnosis and metrics (audit cases) > stability metric distinguishes retained, relocated, newly unseated, arrivals and cancelled
+ ✓ tests/a03-validator.test.ts > A04 diagnosis and metrics (audit cases) > no applicable wheelchair guests → wheelchair total 0 (UI shows N/A, never 100%)
+ ✓ tests/a02-contracts.test.ts > schema validation (parseSolveInput) > accepts the original 428-attendee sample
+ ✓ tests/a02-contracts.test.ts > schema validation (parseSolveInput) > accepts a JSON string (AppSync AWSJSON) and rejects malformed JSON
+ ✓ tests/a02-contracts.test.ts > schema validation (parseSolveInput) > rejects duplicate guest and table ids
+ ✓ tests/a02-contracts.test.ts > schema validation (parseSolveInput) > rejects negative / fractional capacity, bad RSVP, unknown tag and bad settings
+ ✓ tests/a02-contracts.test.ts > schema validation (parseSolveInput) > rejects rules pointing at unknown guests/tables and self-pairs
+ ✓ tests/a02-contracts.test.ts > schema validation (parseSolveInput) > rejects oversized requests
+ ✓ tests/a02-contracts.test.ts > schema validation (parseSolveInput) > handles an empty event without crashing
+ ✓ tests/a02-contracts.test.ts > CSV import > imports the sample with stable ids (re-import gives the same ids)
+ ✓ tests/a02-contracts.test.ts > CSV import > handles quoted commas, escaped quotes, multiline cells and BOM
+ ✓ tests/a02-contracts.test.ts > CSV import > reports row-numbered problems: missing name, bad RSVP, unknown tag, duplicate id
+ ✓ tests/a02-contracts.test.ts > CSV import > rejects empty and oversized files
+ ✓ tests/a02-contracts.test.ts > CSV import > strips control/bidi characters from names
+ ✓ tests/a02-contracts.test.ts > CSV import > parser keeps line numbers for multiline rows
+ ✓ tests/a02-contracts.test.ts > CSV export safety > neutralises formula injection
+ ✓ tests/a02-contracts.test.ts > CSV export safety > quotes commas, quotes and newlines
+ ✓ tests/a02-contracts.test.ts > CSV export safety > round-trips a tricky export
+
+ Test Files  4 passed (4)
+      Tests  83 passed (83)
+   Start at  17:21:23
+   Duration  26.11s (transform 268ms, setup 0ms, collect 2.03s, tests 23.52s, environment 1ms, prepare 150ms)
+

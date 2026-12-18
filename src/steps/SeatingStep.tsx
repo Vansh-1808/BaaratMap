@@ -232,6 +232,12 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
     .filter((g): g is Guest => !!g)
     .sort((a, b) => a.family.localeCompare(b.family));
   const pinned = new Set(input.constraints.filter((c) => c.type === 'pin').map((c) => (c as { guest: string }).guest));
+  const occ = occupancyOf(v, input.guests, input.settings.wheelchairSeats, input.tables);
+  const free = (id: string) => {
+    const o = occ.get(id);
+    return o ? o.cap - o.used : 0;
+  };
+  const choices = input.tables.filter((x) => x.id !== t.id && x.active !== false).sort((a, b) => Math.sign(free(b.id)) - Math.sign(free(a.id)) || a.id.localeCompare(b.id, undefined, { numeric: true }));
 
   async function move(g: Guest, to: string) {
     const candidate = { ...v.assignment, [g.id]: to };
@@ -267,8 +273,10 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
               <label className="sr-only" htmlFor={`mv-${g.id}`}>Move {g.name} to</label>
               <select id={`mv-${g.id}`} value={moveTo[g.id] ?? ''} disabled={stale} onChange={(e) => setMoveTo({ ...moveTo, [g.id]: e.target.value })}>
                 <option value="">Move to…</option>
-                {input.tables.filter((x) => x.id !== t.id && x.active !== false).map((x) => (
-                  <option key={x.id} value={x.id}>{x.name}</option>
+                {choices.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name} — {free(x.id) > 0 ? `${free(x.id)} free` : 'full'}
+                  </option>
                 ))}
               </select>
               <button type="button" disabled={stale || !moveTo[g.id] || !!P.busy} onClick={() => move(g, moveTo[g.id])}>Move</button>
