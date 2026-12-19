@@ -1,0 +1,11 @@
+{
+  // Build settings for AWS Amplify Gen 3, which reads this file instead of amplify.yml.
+  // It builds the frontend only; the amplify/ (Gen 2) backend is deployed separately.
+  "name": "baaratmap",
+  "deploy": {
+    // Not `npm ci`: it rejects the lockfile (see docs/TEST_REPORT.md, known issues).
+    "install": "npm install --no-audit --no-fund",
+    "build": "npm run build",
+    "output_directory": "dist"
+  }
+}
