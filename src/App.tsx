@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { usePlanner, type Planner } from './lib/usePlanner';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { usePlanner } from './lib/usePlanner';
 import { cloudBackend, localBackend, type PlannerBackend } from './lib/backend';
 import { cloudConfigured, currentUser, setStatus, signOutCloud } from './lib/cloud';
-import { CloudBadge, Modal, StatusPill } from './components/common';
+import { CloudBadge, Modal } from './components/common';
+import { Icon } from './components/Icon';
 import { isStale } from '../shared/plan';
 import { WelcomeStep } from './steps/WelcomeStep';
 import { GuestsStep } from './steps/GuestsStep';
@@ -76,8 +77,13 @@ export default function App() {
 
 function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSignIn: () => void; onSignOut: () => void; onUseLocal: () => void; onUseCloud: () => void; forceLocal: boolean }) {
   const P = usePlanner(props.backend);
-  const [step, setStep] = useState<StepKey>('guests');
-  const stale = P.event ? isStale(P.event, P.latest) : false;
+  const [step, setStepState] = useState<StepKey>('guests');
+  const [visited, setVisited] = useState<Set<StepKey>>(new Set(['guests']));
+  const setStep = (k: StepKey) => {
+    setStepState(k);
+    setVisited((v) => new Set(v).add(k));
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
 
   useEffect(() => {
     const onUnload = (e: BeforeUnloadEvent) => {
@@ -87,20 +93,41 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
     return () => window.removeEventListener('beforeunload', onUnload);
   }, [P.saving]);
 
+  const idx = STEPS.findIndex((s) => s.key === step);
+  const go = (d: number) => setStep(STEPS[Math.max(0, Math.min(STEPS.length - 1, idx + d))].key);
+  const done = (k: StepKey): boolean => {
+    if (!P.event) return false;
+    const i = P.event.input;
+    const stale = isStale(P.event, P.latest);
+    switch (k) {
+      case 'guests':
+        return i.guests.some((g) => g.rsvp !== 'no');
+      case 'venue':
+        return visited.has('venue') && i.tables.some((t) => t.active !== false);
+      case 'rules':
+        return visited.has('rules');
+      case 'seating':
+        return !!P.latest && !stale && P.latest.status === 'FEASIBLE_COMPLETE';
+      case 'publish':
+        return !!P.published && P.published.id === P.latest?.id;
+      default:
+        return false;
+    }
+  };
+
   return (
     <div className="app">
       <a href="#main" className="skip">Skip to content</a>
       <header className="topbar">
-        <button type="button" className="brand" onClick={() => P.close()} aria-label="Shaadi Seating Solver — all events">
-          <span aria-hidden>🪔</span> Shaadi Seating Solver
+        <button type="button" className="brand" onClick={() => P.close()} aria-label="Shaadi Seating Solver — all weddings">
+          <Icon name="diya" size={22} /> <span className="brand-text">Shaadi Seating</span>
         </button>
         {P.event && (
-          <div className="event-title">
-            <span className="muted">Event</span> <b>{P.event.title}</b>
-            {P.event.synthetic && <span className="pill info">Fictional sample</span>}
-            {P.latest && <StatusPill status={P.latest.status} stale={stale} />}
-            {P.published && <span className="pill ok">Live: v{P.published.versionNo}</span>}
-            {P.saving && <span className="muted small" aria-live="polite">Saving…</span>}
+          <div className="event-title" title={P.event.title}>
+            <span className="event-name">{P.event.title}</span>
+            {P.event.synthetic && <span className="tag-sample">Sample</span>}
+            {P.published && <span className="tag-live" title="Version guests can see">Live v{P.published.versionNo}</span>}
+            {P.saving && <span className="saving" aria-live="polite">Saving…</span>}
           </div>
         )}
         <div className="top-right">
@@ -109,43 +136,48 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
             (props.user ? (
               <>
                 {props.forceLocal ? (
-                  <button type="button" onClick={props.onUseCloud}>Use AWS</button>
+                  <button type="button" className="top-btn" onClick={props.onUseCloud}>Use AWS</button>
                 ) : (
-                  <button type="button" onClick={props.onUseLocal}>Local demo</button>
+                  <button type="button" className="top-btn" onClick={props.onUseLocal}>Local demo</button>
                 )}
-                <button type="button" onClick={props.onSignOut}>Sign out</button>
+                <button type="button" className="top-btn" onClick={props.onSignOut}>Sign out</button>
               </>
             ) : (
-              <button type="button" className="primary" onClick={props.onSignIn}>Sign in</button>
+              <button type="button" className="top-btn gold" onClick={props.onSignIn}>Sign in</button>
             ))}
         </div>
       </header>
 
       {!P.event ? (
-        <main id="main" className="page">
+        <main id="main" className="page narrow">
           <WelcomeStep P={P} user={props.user} onStart={() => setStep('guests')} onSignIn={props.onSignIn} />
         </main>
       ) : (
         <>
-          <nav className="steps" aria-label="Planning steps">
+          <nav className="stepper" aria-label="Planning steps">
             <ol>
-              {STEPS.map((s) => (
-                <li key={s.key}>
-                  <button type="button" className={step === s.key ? 'active' : ''} aria-current={step === s.key ? 'step' : undefined} onClick={() => setStep(s.key)}>
-                    <span className="n">{s.n}</span> {s.label}
-                    <StepHint P={P} k={s.key} />
-                  </button>
-                </li>
-              ))}
+              {STEPS.map((s, k) => {
+                const state = s.key === step ? 'current' : done(s.key) ? 'done' : 'todo';
+                return (
+                  <li key={s.key} className={state}>
+                    <button type="button" aria-current={s.key === step ? 'step' : undefined} onClick={() => setStep(s.key)} aria-label={`Step ${s.n}: ${s.label}${state === 'done' ? ' (done)' : ''}`}>
+                      <span className="dot">{state === 'done' ? <Icon name="check" size={14} /> : s.n}</span>
+                      <span className="label">{s.label}</span>
+                    </button>
+                    {k < STEPS.length - 1 && <span className="line" aria-hidden />}
+                  </li>
+                );
+              })}
             </ol>
+            <span className="stepper-mobile" aria-hidden>Step {idx + 1} of {STEPS.length} · {STEPS[idx].label}</span>
           </nav>
           <main id="main" className="page">
-            {step === 'guests' && <GuestsStep P={P} next={() => setStep('venue')} />}
-            {step === 'venue' && <VenueStep P={P} next={() => setStep('rules')} />}
-            {step === 'rules' && <RulesStep P={P} next={() => setStep('seating')} useCloud={props.backend.mode === 'cloud'} />}
-            {step === 'seating' && <SeatingStep P={P} next={() => setStep('publish')} useCloud={props.backend.mode === 'cloud'} />}
-            {step === 'publish' && <PublishStep P={P} next={() => setStep('day')} />}
-            {step === 'day' && <DayStep P={P} goPublish={() => setStep('publish')} />}
+            {step === 'guests' && <GuestsStep P={P} next={() => go(1)} />}
+            {step === 'venue' && <VenueStep P={P} next={() => go(1)} back={() => go(-1)} />}
+            {step === 'rules' && <RulesStep P={P} next={() => go(1)} back={() => go(-1)} useCloud={props.backend.mode === 'cloud'} />}
+            {step === 'seating' && <SeatingStep P={P} next={() => go(1)} back={() => go(-1)} useCloud={props.backend.mode === 'cloud'} />}
+            {step === 'publish' && <PublishStep P={P} next={() => go(1)} back={() => go(-1)} />}
+            {step === 'day' && <DayStep P={P} goPublish={() => setStep('publish')} back={() => go(-1)} />}
           </main>
         </>
       )}
@@ -153,15 +185,20 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
       <div className="toasts" aria-live="polite">
         {P.toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`} role={t.kind === 'error' ? 'alert' : 'status'}>
-            <span>{t.text}</span>
-            {t.details && t.details.length > 0 && (
-              <ul>
-                {t.details.slice(0, 5).map((d, k) => (
-                  <li key={k}>{d}</li>
-                ))}
-              </ul>
-            )}
-            <button type="button" className="icon" aria-label="Dismiss" onClick={() => P.dismissToast(t.id)}>✕</button>
+            <Icon name={t.kind === 'error' ? 'alert' : t.kind === 'success' ? 'check' : 'info'} />
+            <div>
+              <span>{t.text}</span>
+              {t.details && t.details.length > 0 && (
+                <ul>
+                  {t.details.slice(0, 5).map((d, k) => (
+                    <li key={k}>{d}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <button type="button" className="icon" aria-label="Dismiss" onClick={() => P.dismissToast(t.id)}>
+              <Icon name="x" size={16} />
+            </button>
           </div>
         ))}
       </div>
@@ -174,15 +211,3 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
   );
 }
 
-function StepHint({ P, k }: { P: Planner; k: StepKey }) {
-  const input = P.event!.input;
-  const hint = useMemo(() => {
-    if (k === 'guests') return `${input.guests.filter((g) => g.rsvp !== 'no').length}`;
-    if (k === 'venue') return `${input.tables.filter((t) => t.active !== false).length} tables`;
-    if (k === 'rules') return `${input.constraints.length}`;
-    if (k === 'seating') return P.latest ? `v${P.latest.versionNo}` : '';
-    if (k === 'publish') return P.published ? 'live' : '';
-    return '';
-  }, [k, input, P.latest, P.published]);
-  return hint ? <span className="hint">{hint}</span> : null;
-}

@@ -22,9 +22,10 @@ test('C02/T20 manual move of a wheelchair user to an inaccessible table is rejec
     await page.locator('g.fp-table', { has: page.locator('text.fp-name', { hasText: new RegExp(`^${t}$`) }) }).click();
     const wheel = page.locator('.seat-list li', { hasText: 'wheelchair' });
     if ((await wheel.count()) > 0) {
+      await wheel.first().getByRole('button', { name: /^Move / }).click();
       const opt = await wheel.first().locator('select option', { hasText: /^Table 3 —/ }).getAttribute('value');
       await wheel.first().locator('select').selectOption(opt!);
-      await wheel.first().getByRole('button', { name: 'Move' }).click();
+      await wheel.first().getByRole('button', { name: 'Confirm move' }).click();
       await expect(page.getByText('Move rejected by the validator:')).toBeVisible();
       await expect(page.locator('.callout.bad')).toContainText(/wheelchair/);
       return;
@@ -38,10 +39,12 @@ test('T20 valid manual move creates a new draft version; rollback creates anothe
   await generate(page);
   await page.locator('g.fp-table', { has: page.locator('text.fp-name', { hasText: /^T11$/ }) }).click();
   const row = page.locator('.seat-list li').first();
+  await row.getByRole('button', { name: /^Move / }).click();
   const freeOpt = await row.locator('select option', { hasText: /\d+ free/ }).first().getAttribute('value');
   await row.locator('select').selectOption(freeOpt!);
-  await row.getByRole('button', { name: 'Move' }).click();
+  await row.getByRole('button', { name: 'Confirm move' }).click();
   await expect(page.locator('.toast').filter({ hasText: /Moved .* Draft version 2/ })).toBeVisible();
+  await page.keyboard.press('Escape');
   await goStep(page, /Publish/);
   await expect(page.locator('table.grid tbody tr')).toHaveCount(2);
   page.once('dialog', (d) => d.accept());

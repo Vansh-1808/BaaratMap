@@ -197,3 +197,24 @@ Evidence lives in `docs/evidence/`. Full test output: `unit-test-output.txt`, `e
 3. "Maximum comfort" repair can move many guests; it is clearly labelled and not recommended in those cases.
 4. Comfort zones are heuristic estimates; accessibility depends on a person verifying the venue.
 5. A heuristic search cannot prove infeasibility. Unseated reasons say whether they are proven or not.
+
+---
+
+## UI/UX refinement pass (branch `ui/refine`)
+Goal: a premium, minimal design inspired by Indian winter weddings (burgundy, ivory, muted gold) and a guided flow, with no change to features, algorithms, validation, security or AWS code. No new dependencies.
+
+**What changed**
+- **Design system:** CSS tokens for colour, type, radius, spacing and shadow; one inline SVG icon set (`src/components/Icon.tsx`); shared layout primitives (`src/components/Layout.tsx`: StepHeader, StepFooter, Stat, Section). Animation only on drawers, toasts and reveals; it respects `prefers-reduced-motion`.
+- **Guided flow:** a compact stepper shows done / current / remaining steps ("Step n of 6" on mobile). Each screen has one primary action in the header and a Back / Continue footer. A step counts as done only when it really is (for example, seating is done only when the latest plan is complete and up to date).
+- **Welcome:** two clear choices, Create a wedding or Try a sample wedding. Saved weddings show Published/Draft. Privacy controls are folded away.
+- **Guests:** summary chips, search, RSVP filter with counts, a needs filter and a "More" menu; status-coloured RSVP selects; an Add-guest dialog; a useful empty state.
+- **Venue:** the floor plan leads, with a collapsible inspector; the map fits the frame at 100%; zoom readout, Fit button and a legend that includes heater reach.
+- **Rules:** a single "What does the family want?" box with example chips; each draft card has a Mandatory/Preference toggle; resolved names have a "Change" link and ambiguous names get an inline guest picker; "Approve all ready"; active rules are grouped into Mandatory and Preferences.
+- **Seating:** a status banner (Out of date / N guests still need a seat / Ready to publish / Published); four key metrics; conflicts grouped into "Must fix" and "Worth a look"; details folded away; the table drawer is a slide-over (a bottom sheet on mobile) with Move… on demand.
+- **Publish:** a gate card, a guest-links card and version history; the publish button is hidden once that version is live.
+- **Wedding day:** selectable incident cards that reveal only the relevant inputs; change chips; a "Kept their table" retention figure plus a moves bar against a fresh re-solve (both computed in the run); two option cards side by side; before/after maps with the changed tables ringed; approve/publish in the results header.
+- **Guest page:** a mobile-first digital invitation with the table name, directions, accessibility note and a mini map.
+
+**Bugs found and fixed during the pass:** duplicate "Generate seating plan" buttons; a square focus box on clicked SVG tables; the map cropping the venue at 100%; a disabled publish button showing after publishing; the tablet venue panel stacking far below the map; overly tall rule cards; a select on every drawer row.
+
+**Tests updated:** E2E selectors for the new controls (Move… → Confirm move, incident cards → Add change, `.key-metrics` scope, `.tag-live` badge). No test was removed or weakened. All behaviour assertions still run.

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Guest, Metrics, PlanStatus } from '../../shared/types';
 import { useCloudStatus, healthCheck, cloudConfigured } from '../lib/cloud';
+import { Icon } from './Icon';
 
 export const STATUS_LABEL: Record<PlanStatus, string> = {
   FEASIBLE_COMPLETE: 'Complete & valid',
@@ -21,15 +22,15 @@ export function CloudBadge() {
   const [open, setOpen] = useState(false);
   const label: Record<typeof s.state, string> = {
     local: 'Local demo · browser only',
-    configured: 'AWS configured · not signed in',
-    'signed-in': 'Signed in · AWS not yet used',
-    'cloud-ok': 'AWS ✓ last call succeeded',
-    fallback: 'AWS failed → browser fallback',
+    configured: 'AWS ready · sign in',
+    'signed-in': 'Signed in',
+    'cloud-ok': 'Connected to AWS',
+    fallback: 'AWS failed · using browser',
     unavailable: 'AWS unavailable',
   };
   return (
     <div className="cloud-badge-wrap">
-      <button type="button" className={`cloud-badge ${s.state}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={`cloud-badge ${s.state}`} aria-expanded={open} aria-label={`Backend status: ${label[s.state]}`} onClick={() => setOpen((o) => !o)}>
         <span className="dot" aria-hidden /> {label[s.state]}
       </button>
       {open && (
@@ -126,7 +127,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <header>
           <h2>{title}</h2>
-          <button type="button" className="icon" onClick={onClose} aria-label="Close">✕</button>
+          <button type="button" className="icon" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
         </header>
         <div className="modal-body">{children}</div>
       </div>

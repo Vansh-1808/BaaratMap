@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Planner } from '../lib/usePlanner';
 import type { Guest, SolveResult } from '../../shared/types';
 import { isStale, type PlanVersion } from '../../shared/plan';
@@ -6,7 +6,10 @@ import { seatUnitsOf } from '../../shared/units';
 import { validateAssignment } from '../../shared/validate';
 import { applyFix, buildConflictCards, type ConflictCard, type Fix, type FixSimulation } from '../../shared/conflicts';
 import { FloorPlan, ZoneLegend, type TableBadge } from '../components/FloorPlan';
-import { MetricsGrid, Modal, StatusPill } from '../components/common';
+import { MetricsGrid, Modal, StatusPill, Empty } from '../components/common';
+import { Icon } from '../components/Icon';
+import { StepHeader, StepFooter, Section } from '../components/Layout';
+import type { Metrics } from '../../shared/types';
 import { runSimulateFix } from '../lib/solverClient';
 
 export const asResult = (v: PlanVersion): SolveResult =>
@@ -25,7 +28,30 @@ export function occupancyOf(v: PlanVersion | undefined, guests: Guest[], wheelch
   return m;
 }
 
-export function SeatingStep({ P, next, useCloud }: { P: Planner; next: () => void; useCloud: boolean }) {
+export function KeyMetrics({ m }: { m: Metrics }) {
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '');
+  const tiles = [
+    { k: 'Seated', v: `${m.assigned}/${m.attending}`, sub: m.unseated ? `${m.unseated} still need a seat` : 'everyone has a seat', tone: m.unseated ? 'bad' : 'ok', icon: 'users' as const },
+    { k: 'Wheelchair access', v: m.wheelchair.total ? `${m.wheelchair.compliant}/${m.wheelchair.total}` : 'N/A', sub: m.wheelchair.total ? 'at verified accessible tables' : 'no wheelchair users', tone: !m.wheelchair.total ? '' : m.wheelchair.compliant < m.wheelchair.total ? 'bad' : 'ok', icon: 'wheelchair' as const },
+    { k: 'Elders in warm seats', v: m.elders.total ? `${m.elders.warm}/${m.elders.total}` : 'N/A', sub: m.elders.total ? `${pct(m.elders.warm, m.elders.total)} warm · ${m.elders.draughty} draughty` : '', tone: m.elders.draughty ? 'warn' : '', icon: 'flame' as const },
+    { k: 'Families together', v: m.families.total ? `${m.families.together}/${m.families.total}` : 'N/A', sub: m.families.unavoidableSplit ? `${m.families.unavoidableSplit} too big for one table` : 'all at one table', tone: '', icon: 'users' as const },
+  ];
+  return (
+    <dl className="key-metrics">
+      {tiles.map((t) => (
+        <div key={t.k} className={`metric ${t.tone}`}>
+          <dt><Icon name={t.icon} size={16} /> {t.k}</dt>
+          <dd>
+            {t.v}
+            {t.sub && <small>{t.sub}</small>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function SeatingStep({ P, next, back, useCloud }: { P: Planner; next: () => void; back: () => void; useCloud: boolean }) {
   const input = P.event!.input;
   const v = P.latest;
   const stale = isStale(P.event!, v);
@@ -35,6 +61,8 @@ export function SeatingStep({ P, next, useCloud }: { P: Planner; next: () => voi
   const byId = useMemo(() => new Map(input.guests.map((g) => [g.id, g])), [input.guests]);
   const occ = useMemo(() => occupancyOf(v, input.guests, input.settings.wheelchairSeats, input.tables), [v, input]);
   const cards = useMemo(() => (v && !stale ? buildConflictCards(input, asResult(v)) : []), [v, stale, input]);
+  const blockers = cards.filter((c) => c.severity === 'blocker');
+  const warnings = cards.filter((c) => c.severity === 'warning');
 
   const found = useMemo(() => {
     const q = find.trim().toLowerCase();
@@ -47,109 +75,160 @@ export function SeatingStep({ P, next, useCloud }: { P: Planner; next: () => voi
     return s;
   }, [find, v, byId]);
 
+  const solve = () => P.solveNow({ useCloud });
+  const live = v && P.published?.id === v.id;
+  const banner = !v
+    ? null
+    : stale
+      ? { tone: 'warn', icon: 'clock' as const, title: 'Out of date', text: 'Guests, venue or rules changed after this plan was made. This plan is out of date. Generate a new one before publishing.' }
+      : v.status === 'FEASIBLE_COMPLETE'
+        ? { tone: 'ok', icon: 'check' as const, title: live ? 'Published' : 'Ready to publish', text: live ? 'This is the plan guests see.' : 'Everyone is seated and every mandatory rule holds.' }
+        : { tone: 'bad', icon: 'alert' as const, title: `${v.report.unseated.length} guest${v.report.unseated.length === 1 ? '' : 's'} still need a seat`, text: 'The plan is safe but incomplete. See what is blocking below.' };
+
   return (
     <section className="step" aria-labelledby="h-seating">
-      <div className="step-head">
-        <div>
-          <h1 id="h-seating">4 · Seating</h1>
-          <p className="muted">Generate a plan, then review it. Every plan is checked by an <b>independent validator</b> (not the optimizer) before it can be published.</p>
-        </div>
-        <div className="row">
-          <button type="button" className="primary big" disabled={!!P.busy || !input.guests.length} onClick={() => P.solveNow({ useCloud })}>
-            {v ? '↻ Re-generate plan' : '✨ Generate seating plan'}
+      <StepHeader
+        id="h-seating"
+        title="Seating"
+        sub="Generate a plan, then review it on the map. Every plan passes an independent safety check before it can be published."
+        actions={
+          v ? (
+            <button type="button" className="secondary" disabled={!!P.busy || !input.guests.length} onClick={solve}>
+              <Icon name="sparkle" /> Re-generate plan
+            </button>
+          ) : undefined
+        }
+      />
+
+      {!v ? (
+        <Empty>
+          <Icon name="seating" size={28} />
+          <h2>No plan yet</h2>
+          <p>We'll seat {input.guests.filter((g) => g.rsvp !== 'no').length} guests across {input.tables.filter((t) => t.active !== false).length} tables, keeping everyone safe and comfortable. It takes about a second.</p>
+          <button type="button" className="primary" disabled={!!P.busy || !input.guests.length} onClick={solve}>
+            <Icon name="sparkle" /> Generate seating plan
           </button>
-          <button type="button" onClick={next} disabled={!v}>Continue to publish →</button>
-        </div>
-      </div>
-
-      {P.lastRun && (
-        <p className="run-info" aria-live="polite">
-          Solved by <b>{P.lastRun.engine === 'aws-lambda' ? 'AWS Lambda' : 'this browser'}</b> · compute {P.lastRun.computeMs} ms · end-to-end {P.lastRun.roundTripMs} ms
-          {P.lastRun.correlationId ? ` · request ${P.lastRun.correlationId}` : ''}
-          {P.lastRun.note ? ` · ${P.lastRun.note}` : ''}
-        </p>
-      )}
-
-      {!v && <div className="empty">No plan yet. Click <b>Generate seating plan</b>. With 400+ guests this takes well under a second in the browser.</div>}
-
-      {v && (
+        </Empty>
+      ) : (
         <>
-          <div className="status-row">
-            <StatusPill status={v.status} stale={stale} />
-            <span>Version {v.versionNo} · {new Date(v.createdAt).toLocaleString()} · {v.engine === 'aws-lambda' ? 'AWS Lambda' : v.engine === 'manual' ? 'manual edit' : 'browser'}{v.computeMs !== undefined ? ` · ${v.computeMs} ms` : ''}</span>
-          </div>
-          {stale && (
-            <div className="callout warn" role="alert">
-              <b>This plan is out of date.</b> Guests, RSVPs, venue, rules or settings changed after it was generated. It cannot be published — re-generate it.
-            </div>
-          )}
-          <MetricsGrid m={v.report.metrics} />
-
-          {cards.length > 0 && (
-            <div className="conflicts" aria-label="Problems and suggested fixes">
-              {cards.map((c) => (
-                <article key={c.id} className={`card conflict ${c.severity}`}>
-                  <h3>{c.severity === 'blocker' ? '⛔' : '⚠'} {c.title}</h3>
-                  <p>{c.cause}</p>
-                  {c.guests.length > 0 && <p className="small muted">Affects: {c.guests.slice(0, 8).map((g) => byId.get(g)?.name ?? g).join(', ')}{c.guests.length > 8 ? ` +${c.guests.length - 8}` : ''}</p>}
-                  <div className="row wrap">
-                    {c.fixes.map((f) => (
-                      <button key={f.id} type="button" onClick={() => setFixFor({ card: c, fix: f })} disabled={!!P.busy}>
-                        Preview: {f.label}
-                      </button>
-                    ))}
-                    {!c.fixes.length && <span className="small muted">Edit the rules or venue to resolve this.</span>}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-
-          <div className="seating-layout">
-            <div className="map-col">
-              <div className="toolbar">
-                <label className="inline grow">
-                  <span className="sr-only">Find a guest on the map</span>
-                  <input type="search" placeholder="Find a guest or family on the map…" value={find} onChange={(e) => setFind(e.target.value)} />
-                </label>
-                {find && <span className="small">{found.size} table(s)</span>}
+          <div className={`plan-banner status-row ${banner!.tone}`} role={stale ? 'alert' : undefined}>
+            <span className="banner-icon"><Icon name={banner!.icon} size={22} /></span>
+            <div className="banner-text">
+              <div className="banner-title">
+                {banner!.title} <StatusPill status={v.status} stale={stale} />
               </div>
-              <FloorPlan tables={input.tables} venue={input.venue} mode="view" selected={sel} onSelect={setSel} occupancy={occ} highlight={found} highlightLabel="matches your search" ariaLabel="Seating plan map" />
-              <ZoneLegend />
+              <p>{banner!.text}</p>
+              <p className="banner-meta">
+                Version {v.versionNo} · {new Date(v.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {P.lastRun && P.lastRun.versionId === v.id ? (
+                  <span className="run-info">
+                    {' '}· solved by {P.lastRun.engine === 'aws-lambda' ? 'AWS Lambda' : 'this browser'} in {P.lastRun.computeMs} ms{P.lastRun.correlationId ? ` · request ${P.lastRun.correlationId}` : ''}
+                    {P.lastRun.note ? ` · ${P.lastRun.note}` : ''}
+                  </span>
+                ) : (
+                  <> · {v.engine === 'aws-lambda' ? 'AWS Lambda' : v.engine === 'manual' ? 'manual edit' : 'browser'}</>
+                )}
+              </p>
             </div>
-            <TableDrawer P={P} v={v} tableId={sel} stale={stale} onClose={() => setSel(null)} />
+            <div className="banner-action">
+              {stale ? (
+                <button type="button" className="primary" onClick={solve} disabled={!!P.busy}>Generate new plan</button>
+              ) : v.status === 'FEASIBLE_COMPLETE' && !live ? (
+                <button type="button" className="primary" onClick={next}>Review & publish <Icon name="chevronRight" /></button>
+              ) : null}
+            </div>
           </div>
 
-          <details className="card">
-            <summary>All notes ({v.report.soft.length + v.report.unseated.length + v.report.venue.length + v.report.warnings.length})</summary>
+          <KeyMetrics m={v.report.metrics} />
+
+          {blockers.length > 0 && (
+            <Section title="Must fix" count={blockers.length} tone="bad">
+              <div className="conflicts">
+                {blockers.map((c) => (
+                  <ConflictView key={c.id} c={c} byId={byId} onFix={(f) => setFixFor({ card: c, fix: f })} busy={!!P.busy} />
+                ))}
+              </div>
+            </Section>
+          )}
+          {warnings.length > 0 && (
+            <Section title="Worth a look" count={warnings.length} tone="warn" defaultOpen={blockers.length === 0}>
+              <div className="conflicts">
+                {warnings.map((c) => (
+                  <ConflictView key={c.id} c={c} byId={byId} onFix={(f) => setFixFor({ card: c, fix: f })} busy={!!P.busy} />
+                ))}
+              </div>
+            </Section>
+          )}
+
+          <div className="map-col">
+            <div className="map-toolbar">
+              <label className="search-field grow">
+                <Icon name="search" />
+                <span className="sr-only">Find a guest on the map</span>
+                <input type="search" placeholder="Find a guest or family" value={find} onChange={(e) => setFind(e.target.value)} />
+              </label>
+              {find && <span className="small muted" aria-live="polite">{found.size} table{found.size === 1 ? '' : 's'}</span>}
+              <span className="small muted hide-sm">Select a table to see who sits there</span>
+            </div>
+            <FloorPlan tables={input.tables} venue={input.venue} mode="view" selected={sel} onSelect={setSel} occupancy={occ} highlight={found} highlightLabel="matches your search" ariaLabel="Seating plan map" />
+            <ZoneLegend />
+          </div>
+
+          <Section title="Details & notes" defaultOpen={false}>
+            <MetricsGrid m={v.report.metrics} compact />
             {v.report.unseated.length > 0 && (
               <>
-                <h3>Unseated guests</h3>
-                <ul>
+                <h3>Guests without a seat</h3>
+                <ul className="notes">
                   {v.report.unseated.map((u) => (
                     <li key={u.guestId}>
-                      <b>{byId.get(u.guestId)?.name}</b>: {u.reason} {u.proven ? <span className="pill bad">proven</span> : <span className="pill warn">heuristic</span>}
+                      <b>{byId.get(u.guestId)?.name}</b>: {u.reason} {u.proven ? <span className="pill bad">proven</span> : <span className="pill warn">not proven</span>}
                     </li>
                   ))}
                 </ul>
               </>
             )}
-            <h3>Preferences not met</h3>
-            <ul>{v.report.soft.map((s, k) => <li key={k}>{s.message}</li>)}</ul>
+            {v.report.soft.length > 0 && (
+              <>
+                <h3>Preferences not met</h3>
+                <ul className="notes">{v.report.soft.map((x, k) => <li key={k}>{x.message}</li>)}</ul>
+              </>
+            )}
             <h3>Venue notes</h3>
-            <ul>{v.report.venue.map((s, k) => <li key={k}>{s.message}</li>)}</ul>
+            <ul className="notes">{v.report.venue.map((x, k) => <li key={k}>{x.message}</li>)}</ul>
             {v.report.warnings.length > 0 && (
               <>
                 <h3>Warnings</h3>
-                <ul>{v.report.warnings.map((s, k) => <li key={k}>{s.message}</li>)}</ul>
+                <ul className="notes">{v.report.warnings.map((x, k) => <li key={k}>{x.message}</li>)}</ul>
               </>
             )}
-          </details>
+          </Section>
         </>
       )}
 
+      <StepFooter back={back} next={v ? next : undefined} nextLabel="Continue to publish" />
+
+      {sel && v && <TableDrawer P={P} v={v} tableId={sel} stale={stale} onClose={() => setSel(null)} />}
       {fixFor && v && <FixPreview P={P} v={v} card={fixFor.card} fix={fixFor.fix} onClose={() => setFixFor(null)} />}
     </section>
+  );
+}
+
+function ConflictView({ c, byId, onFix, busy }: { c: ConflictCard; byId: Map<string, Guest>; onFix: (f: Fix) => void; busy: boolean }) {
+  return (
+    <article className={`conflict ${c.severity}`}>
+      <h3>{c.title}</h3>
+      <p>{c.cause}</p>
+      {c.guests.length > 0 && <p className="small muted">Affects: {c.guests.slice(0, 6).map((g) => byId.get(g)?.name ?? g).join(', ')}{c.guests.length > 6 ? ` and ${c.guests.length - 6} more` : ''}</p>}
+      <div className="row wrap">
+        {c.fixes.map((f) => (
+          <button key={f.id} type="button" className="secondary small" onClick={() => onFix(f)} disabled={busy}>
+            Preview: {f.label}
+          </button>
+        ))}
+        {!c.fixes.length && <span className="small muted">Edit the rules or venue to resolve this.</span>}
+      </div>
+    </article>
   );
 }
 
@@ -224,8 +303,16 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
   const t = input.tables.find((x) => x.id === tableId);
   const byId = new Map(input.guests.map((g) => [g.id, g]));
   const [moveTo, setMoveTo] = useState<Record<string, string>>({});
+  const [openMove, setOpenMove] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ gid: string; reasons: string[] } | null>(null);
-  if (!t) return <aside className="drawer card muted">Select a table on the map to see who sits there, move a guest or lock a seat.</aside>;
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [tableId, onClose]);
+  if (!t) return null;
   const seated = Object.entries(v.assignment)
     .filter(([, tid]) => tid === t.id)
     .map(([gid]) => byId.get(gid))
@@ -255,31 +342,26 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
   }
 
   return (
-    <aside className="drawer card" aria-label={`${t.name} details`}>
-      <header className="row">
-        <h2>{t.name}</h2>
-        <button type="button" className="icon" onClick={onClose} aria-label="Close table details">✕</button>
+    <aside className="drawer" role="dialog" aria-modal="false" aria-labelledby="drawer-title" ref={ref} tabIndex={-1}>
+      <header className="drawer-head">
+        <div>
+          <h2 id="drawer-title">{t.name}</h2>
+          <p className="small muted">{seated.length} guests · {t.capacity} seats{t.accessible ? (t.accessVerified ? ' · wheelchair access verified' : ' · access not verified') : ''}{t.nearStage ? ' · near stage' : ''}</p>
+        </div>
+        <button type="button" className="icon" onClick={onClose} aria-label="Close table details"><Icon name="x" /></button>
       </header>
-      <p className="small muted">{seated.length} guests · {t.capacity} seats {t.accessible ? (t.accessVerified ? '· ♿ verified' : '· ♿ not verified') : ''}</p>
-      {stale && <p className="small warn-text">Plan is out of date — re-generate before editing seats.</p>}
+      {stale && <p className="small warn-text">This plan is out of date — generate a new one before moving guests.</p>}
       <ul className="seat-list">
         {seated.map((g) => (
           <li key={g.id}>
-            <div>
-              <b>{g.name}</b> {pinned.has(g.id) && <span title="Locked">📌</span>}
+            <div className="seat-who">
+              <b>{g.name}</b> {pinned.has(g.id) && <span className="locked" title="Locked to this table"><Icon name="lock" size={14} label="locked" /></span>}
               <div className="small muted">{g.family}{g.tags.length ? ` · ${g.tags.join(', ')}` : ''}</div>
             </div>
-            <div className="row">
-              <label className="sr-only" htmlFor={`mv-${g.id}`}>Move {g.name} to</label>
-              <select id={`mv-${g.id}`} value={moveTo[g.id] ?? ''} disabled={stale} onChange={(e) => setMoveTo({ ...moveTo, [g.id]: e.target.value })}>
-                <option value="">Move to…</option>
-                {choices.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name} — {free(x.id) > 0 ? `${free(x.id)} free` : 'full'}
-                  </option>
-                ))}
-              </select>
-              <button type="button" disabled={stale || !moveTo[g.id] || !!P.busy} onClick={() => move(g, moveTo[g.id])}>Move</button>
+            <div className="seat-actions">
+              <button type="button" className="ghost small" disabled={stale} aria-expanded={openMove === g.id} aria-label={`Move ${g.name}`} onClick={() => setOpenMove(openMove === g.id ? null : g.id)}>
+                Move…
+              </button>
               <button
                 type="button"
                 className="icon"
@@ -293,9 +375,23 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
                   }
                 }}
               >
-                {pinned.has(g.id) ? '🔓' : '📌'}
+                <Icon name={pinned.has(g.id) ? 'unlock' : 'lock'} size={16} />
               </button>
             </div>
+            {openMove === g.id && (
+              <div className="move-row">
+                <label className="sr-only" htmlFor={`mv-${g.id}`}>Move {g.name} to</label>
+                <select id={`mv-${g.id}`} value={moveTo[g.id] ?? ''} onChange={(e) => setMoveTo({ ...moveTo, [g.id]: e.target.value })}>
+                  <option value="">Choose a table…</option>
+                  {choices.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name} — {free(x.id) > 0 ? `${free(x.id)} free` : 'full'}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="primary small" disabled={!moveTo[g.id] || !!P.busy} onClick={() => move(g, moveTo[g.id])}>Confirm move</button>
+              </div>
+            )}
             {problem?.gid === g.id && (
               <div className="callout bad small" role="alert">
                 Move rejected by the validator:

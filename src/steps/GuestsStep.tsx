@@ -3,11 +3,13 @@ import type { Planner } from '../lib/usePlanner';
 import type { Guest, GuestTag } from '../../shared/types';
 import { GUEST_TAGS } from '../../shared/types';
 import { CSV_TEMPLATE, guestsToCsv, importGuestsCsv, stableGuestId, type CsvImport } from '../../shared/csv';
-import { Modal } from '../components/common';
+import { Modal, Empty } from '../components/common';
+import { Icon } from '../components/Icon';
+import { StepHeader, StepFooter, Stat } from '../components/Layout';
 import { download } from '../lib/download';
 
 const TAG_LABEL: Record<GuestTag, string> = { elder: 'Elder', wheelchair: 'Wheelchair', vip: 'VIP', kid: 'Child' };
-const PAGE = 50;
+const PAGE = 25;
 
 export function GuestsStep({ P, next }: { P: Planner; next: () => void }) {
   const guests = P.event!.input.guests;
@@ -17,6 +19,7 @@ export function GuestsStep({ P, next }: { P: Planner; next: () => void }) {
   const [page, setPage] = useState(0);
   const [preview, setPreview] = useState<CsvImport | null>(null);
   const [adding, setAdding] = useState({ name: '', family: '', tags: [] as GuestTag[] });
+  const [showAdd, setShowAdd] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const counts = useMemo(() => {
@@ -56,162 +59,203 @@ export function GuestsStep({ P, next }: { P: Planner; next: () => void }) {
     setPreview(null);
   };
 
+  const attending = counts.yes + (P.event!.input.settings.includeMaybe ? counts.maybe : 0);
   return (
     <section className="step" aria-labelledby="h-guests">
-      <div className="step-head">
-        <div>
-          <h1 id="h-guests">1 · Guests</h1>
-          <p className="muted">Import or edit the guest list. Tags drive comfort and accessibility: <b>elder</b> prefers warm seats, <b>wheelchair</b> needs a verified accessible table (counts as {P.event!.input.settings.wheelchairSeats} seats).</p>
+      <StepHeader
+        id="h-guests"
+        title="Guests"
+        sub="Import your guest list or add guests. Tags tell the planner who needs a warm seat or wheelchair space."
+        actions={
+          <>
+            <button type="button" className={guests.length ? 'secondary' : 'primary'} onClick={() => fileRef.current?.click()}>
+              <Icon name="upload" /> Import CSV
+            </button>
+            <button type="button" className="secondary" onClick={() => setShowAdd(true)}>
+              <Icon name="plus" /> Add guest
+            </button>
+            {guests.length > 0 && (
+              <button type="button" className="primary" onClick={next}>
+                Continue to venue <Icon name="chevronRight" />
+              </button>
+            )}
+          </>
+        }
+      />
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".csv,text/csv"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          if (f.size > 1_000_000) return P.toast('error', 'That file is larger than 1 MB.');
+          setPreview(importGuestsCsv(await f.text()));
+        }}
+      />
+
+      {guests.length > 0 && (
+        <div className="kpis" aria-label="Guest summary">
+          <Stat icon="users" value={attending} label="seated guests" />
+          <Stat value={counts.yes} label="yes" />
+          <Stat value={counts.maybe} label="maybe" />
+          <Stat value={counts.no} label="declined" />
+          <Stat value={counts.families.size} label="families" />
+          <Stat icon="flame" value={counts.elder} label="elders" />
+          <Stat icon="wheelchair" value={counts.wheelchair} label="wheelchair users" />
         </div>
-        <button type="button" className="primary" onClick={next}>Continue to venue →</button>
-      </div>
-
-      <div className="kpis" aria-label="Guest counts">
-        <span><b>{counts.yes}</b> yes</span>
-        <span><b>{counts.maybe}</b> maybe</span>
-        <span><b>{counts.no}</b> declined</span>
-        <span><b>{counts.families.size}</b> families</span>
-        <span><b>{counts.elder}</b> elders</span>
-        <span><b>{counts.wheelchair}</b> wheelchair users</span>
-        <span className="muted">“Maybe” guests {P.event!.input.settings.includeMaybe ? 'get' : 'do not get'} a seat (change in Venue → settings)</span>
-      </div>
-
-      <div className="toolbar">
-        <button type="button" onClick={() => fileRef.current?.click()}>⬆ Import CSV…</button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".csv,text/csv"
-          hidden
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (!f) return;
-            if (f.size > 1_000_000) return P.toast('error', 'That file is larger than 1 MB.');
-            setPreview(importGuestsCsv(await f.text()));
-          }}
-        />
-        <button type="button" onClick={() => download('guest-template.csv', CSV_TEMPLATE, 'text/csv')}>CSV template</button>
-        <button type="button" onClick={() => download('guests.csv', guestsToCsv(guests), 'text/csv')} disabled={!guests.length}>Export guests</button>
-        <span className="grow" />
-        <label className="inline">
-          <span className="sr-only">Search guests</span>
-          <input type="search" placeholder="Search name or family…" value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} />
-        </label>
-        <label className="inline">
-          RSVP
-          <select value={rsvp} onChange={(e) => (setRsvp(e.target.value as typeof rsvp), setPage(0))}>
-            <option value="all">All</option>
-            <option value="yes">Yes</option>
-            <option value="maybe">Maybe</option>
-            <option value="no">Declined</option>
-          </select>
-        </label>
-        <label className="inline">
-          Tag
-          <select value={tag} onChange={(e) => (setTag(e.target.value as typeof tag), setPage(0))}>
-            <option value="all">All</option>
-            {GUEST_TAGS.map((t) => (
-              <option key={t} value={t}>{TAG_LABEL[t]}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <details className="card add-guest">
-        <summary>➕ Add a guest</summary>
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const name = adding.name.trim();
-            if (!name) return;
-            const family = adding.family.trim() || name;
-            const dups = guests.filter((g) => g.name.toLowerCase() === name.toLowerCase() && g.family.toLowerCase() === family.toLowerCase()).length;
-            let id = stableGuestId(name, family, dups);
-            while (guests.some((g) => g.id === id)) id = `${id}x`;
-            P.updateInput((i) => ({ ...i, guests: [...i.guests, { id, name, family, side: 'both', tags: adding.tags, rsvp: 'yes' }] }));
-            setAdding({ name: '', family: adding.family, tags: [] });
-          }}
-        >
-          <label>Name<input required maxLength={120} value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} /></label>
-          <label>Family / household<input maxLength={120} value={adding.family} onChange={(e) => setAdding({ ...adding, family: e.target.value })} /></label>
-          <fieldset className="tags">
-            <legend>Tags</legend>
-            {GUEST_TAGS.map((t) => (
-              <label key={t} className="check">
-                <input type="checkbox" checked={adding.tags.includes(t)} onChange={(e) => setAdding({ ...adding, tags: e.target.checked ? [...adding.tags, t] : adding.tags.filter((x) => x !== t) })} />
-                {TAG_LABEL[t]}
-              </label>
-            ))}
-          </fieldset>
-          <button type="submit" className="primary">Add</button>
-        </form>
-      </details>
+      )}
 
       {guests.length === 0 ? (
-        <div className="empty">No guests yet. Import a CSV (download the template first) or add guests above.</div>
+        <Empty>
+          <Icon name="users" size={28} />
+          <h2>No guests yet</h2>
+          <p>Import a CSV with columns <code>name, family, side, tags, rsvp</code>, or add guests one by one.</p>
+          <div className="row center">
+            <button type="button" className="primary" onClick={() => fileRef.current?.click()}><Icon name="upload" /> Import CSV</button>
+            <button type="button" className="secondary" onClick={() => download('guest-template.csv', CSV_TEMPLATE, 'text/csv')}><Icon name="download" /> Download template</button>
+          </div>
+        </Empty>
       ) : (
-        <>
-          <table className="grid" aria-label="Guest list">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Family</th>
-                <th scope="col">Tags</th>
-                <th scope="col">RSVP</th>
-                <th scope="col"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((g) => (
-                <tr key={g.id} className={g.rsvp === 'no' ? 'declined' : ''}>
-                  <td>{g.name}</td>
-                  <td className="muted">{g.family}</td>
-                  <td>
-                    <div className="tag-toggles">
-                      {GUEST_TAGS.map((t) => (
-                        <button key={t} type="button" className={`tag ${g.tags.includes(t) ? 'on' : ''}`} aria-pressed={g.tags.includes(t)} aria-label={`${TAG_LABEL[t]} for ${g.name}`} onClick={() => edit(g.id, { tags: g.tags.includes(t) ? g.tags.filter((x) => x !== t) : [...g.tags, t] })}>
-                          {TAG_LABEL[t]}
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                  <td>
-                    <select aria-label={`RSVP for ${g.name}`} value={g.rsvp} onChange={(e) => edit(g.id, { rsvp: e.target.value as Guest['rsvp'] })}>
-                      <option value="yes">Yes</option>
-                      <option value="maybe">Maybe</option>
-                      <option value="no">No</option>
-                    </select>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="icon danger"
-                      aria-label={`Remove ${g.name}`}
-                      onClick={() => confirm(`Remove ${g.name} from the list? (Setting RSVP to “No” keeps them on record.)`) && P.updateInput((i) => ({ ...i, guests: i.guests.filter((x) => x.id !== g.id), constraints: i.constraints.filter((c) => (c.type === 'apart' || c.type === 'together' ? c.a !== g.id && c.b !== g.id : c.guest !== g.id)) }))}
-                    >
-                      ✕
-                    </button>
-                  </td>
-                </tr>
+        <div className="panel">
+          <div className="filterbar">
+            <label className="search-field">
+              <Icon name="search" />
+              <span className="sr-only">Search guests</span>
+              <input type="search" placeholder="Search name or family" value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} />
+            </label>
+            <div className="seg" role="radiogroup" aria-label="Filter by RSVP">
+              {(['all', 'yes', 'maybe', 'no'] as const).map((r) => (
+                <button key={r} type="button" role="radio" aria-checked={rsvp === r} className={rsvp === r ? 'on' : ''} onClick={() => (setRsvp(r), setPage(0))}>
+                  {r === 'all' ? `All ${guests.length}` : r === 'yes' ? `Yes ${counts.yes}` : r === 'maybe' ? `Maybe ${counts.maybe}` : `Declined ${counts.no}`}
+                </button>
               ))}
-            </tbody>
-          </table>
+            </div>
+            <label className="inline">
+              <span className="sr-only">Filter by need</span>
+              <select value={tag} onChange={(e) => (setTag(e.target.value as typeof tag), setPage(0))}>
+                <option value="all">All needs</option>
+                {GUEST_TAGS.map((t) => (
+                  <option key={t} value={t}>{TAG_LABEL[t]}</option>
+                ))}
+              </select>
+            </label>
+            <details className="menu">
+              <summary className="ghost-btn" aria-label="More guest actions">More</summary>
+              <div className="menu-pop">
+                <button type="button" onClick={() => download('guest-template.csv', CSV_TEMPLATE, 'text/csv')}><Icon name="download" /> CSV template</button>
+                <button type="button" onClick={() => download('guests.csv', guestsToCsv(guests), 'text/csv')}><Icon name="download" /> Export guests</button>
+              </div>
+            </details>
+          </div>
+
+          <div className="table-wrap">
+            <table className="grid" aria-label="Guest list">
+              <thead>
+                <tr>
+                  <th scope="col">Guest</th>
+                  <th scope="col">Needs</th>
+                  <th scope="col">RSVP</th>
+                  <th scope="col"><span className="sr-only">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((g) => (
+                  <tr key={g.id} className={g.rsvp === 'no' ? 'declined' : ''}>
+                    <td>
+                      <span className="g-name">{g.name}</span>
+                      <span className="g-family">{g.family}</span>
+                    </td>
+                    <td>
+                      <div className="tag-toggles">
+                        {GUEST_TAGS.map((t) => (
+                          <button key={t} type="button" className={`tag ${g.tags.includes(t) ? 'on' : ''}`} aria-pressed={g.tags.includes(t)} aria-label={`${TAG_LABEL[t]} for ${g.name}`} onClick={() => edit(g.id, { tags: g.tags.includes(t) ? g.tags.filter((x) => x !== t) : [...g.tags, t] })}>
+                            {TAG_LABEL[t]}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                    <td>
+                      <select className={`rsvp ${g.rsvp}`} aria-label={`RSVP for ${g.name}`} value={g.rsvp} onChange={(e) => edit(g.id, { rsvp: e.target.value as Guest['rsvp'] })}>
+                        <option value="yes">Yes</option>
+                        <option value="maybe">Maybe</option>
+                        <option value="no">Declined</option>
+                      </select>
+                    </td>
+                    <td className="cell-action">
+                      <button
+                        type="button"
+                        className="icon"
+                        aria-label={`Remove ${g.name}`}
+                        onClick={() => confirm(`Remove ${g.name}? (Setting RSVP to “Declined” keeps them on record.)`) && P.updateInput((i) => ({ ...i, guests: i.guests.filter((x) => x.id !== g.id), constraints: i.constraints.filter((c) => (c.type === 'apart' || c.type === 'together' ? c.a !== g.id && c.b !== g.id : c.guest !== g.id)) }))}
+                      >
+                        <Icon name="trash" size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {!shown.length && (
+                  <tr>
+                    <td colSpan={4} className="muted center">No guests match these filters.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
           <div className="pager">
-            <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>‹ Prev</button>
-            <span>
+            <span className="muted small">
               {filtered.length ? page * PAGE + 1 : 0}–{Math.min(filtered.length, (page + 1) * PAGE)} of {filtered.length}
             </span>
-            <button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next ›</button>
+            <button type="button" className="icon" disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="Previous page"><Icon name="chevronLeft" /></button>
+            <button type="button" className="icon" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} aria-label="Next page"><Icon name="chevronRight" /></button>
           </div>
-        </>
+        </div>
+      )}
+
+      <StepFooter next={guests.length ? next : undefined} nextLabel="Continue to venue" hint={P.event!.input.settings.includeMaybe ? '“Maybe” guests get a seat. Change this under Venue → Seating settings.' : '“Maybe” guests do not get a seat.'} />
+
+      {showAdd && (
+        <Modal title="Add a guest" onClose={() => setShowAdd(false)}>
+          <form
+            className="form-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = adding.name.trim();
+              if (!name) return;
+              const family = adding.family.trim() || name;
+              const dups = guests.filter((g) => g.name.toLowerCase() === name.toLowerCase() && g.family.toLowerCase() === family.toLowerCase()).length;
+              let id = stableGuestId(name, family, dups);
+              while (guests.some((g) => g.id === id)) id = `${id}x`;
+              P.updateInput((i) => ({ ...i, guests: [...i.guests, { id, name, family, side: 'both', tags: adding.tags, rsvp: 'yes' }] }));
+              P.toast('success', `${name} added.`);
+              setAdding({ name: '', family: adding.family, tags: [] });
+            }}
+          >
+            <label>Name<input required maxLength={120} value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} autoFocus /></label>
+            <label>Family or household<input maxLength={120} value={adding.family} onChange={(e) => setAdding({ ...adding, family: e.target.value })} placeholder="Guests in the same family sit together" /></label>
+            <fieldset className="tags">
+              <legend>Needs</legend>
+              {GUEST_TAGS.map((t) => (
+                <label key={t} className="check">
+                  <input type="checkbox" checked={adding.tags.includes(t)} onChange={(e) => setAdding({ ...adding, tags: e.target.checked ? [...adding.tags, t] : adding.tags.filter((x) => x !== t) })} />
+                  {TAG_LABEL[t]}
+                </label>
+              ))}
+            </fieldset>
+            <div className="row end">
+              <button type="button" className="ghost" onClick={() => setShowAdd(false)}>Done</button>
+              <button type="submit" className="primary">Add guest</button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {preview && (
         <Modal title="Import preview" onClose={() => setPreview(null)} wide>
           <p>
-            <b>{preview.stats.accepted}</b> of {preview.stats.rows} rows can be imported ({preview.stats.attending} attending). {preview.stats.rejected > 0 && <b className="bad-text">{preview.stats.rejected} rows rejected.</b>}
+            <b>{preview.stats.accepted}</b> of {preview.stats.rows} rows can be imported ({preview.stats.attending} attending). {preview.stats.rejected > 0 && <b className="bad-text">{preview.stats.rejected} rows will be skipped.</b>}
           </p>
           {preview.errors.length > 0 && (
             <div className="callout bad">
@@ -246,10 +290,10 @@ export function GuestsStep({ P, next }: { P: Planner; next: () => void }) {
               </tbody>
             </table>
           )}
-          <p className="muted small">Guest ids are derived from name + family, so re-importing the same list keeps existing seats and rules. {P.published ? 'The published plan is not changed until you solve and publish again.' : ''}</p>
+          <p className="muted small">Re-importing the same list keeps existing seats and rules. {P.published ? 'The published plan does not change until you publish again.' : ''}</p>
           <div className="row end">
-            <button type="button" onClick={() => setPreview(null)}>Cancel</button>
-            <button type="button" disabled={!preview.guests.length} onClick={() => applyImport('merge')}>Merge (update matching, add new)</button>
+            <button type="button" className="ghost" onClick={() => setPreview(null)}>Cancel</button>
+            <button type="button" className="secondary" disabled={!preview.guests.length} onClick={() => applyImport('merge')}>Merge (update matching, add new)</button>
             <button type="button" className="primary" disabled={!preview.guests.length} onClick={() => applyImport('replace')}>Replace guest list</button>
           </div>
         </Modal>

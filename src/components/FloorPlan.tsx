@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Table, Venue } from '../../shared/types';
 import { comfortOf, isVerifiedAccessible, tableXY } from '../../shared/venue';
+import { Icon } from './Icon';
 
 export interface TableBadge {
   used: number;
@@ -33,7 +34,8 @@ const ZONE_TEXT = { warm: 'Warm', normal: 'Normal', draughty: 'Draughty' } as co
 export function FloorPlan(p: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ kind: 'table' | 'feature'; id: string; x: number; y: number; moved: boolean } | null>(null);
-  const [zoom, setZoom] = useState(1);
+  // small screens start zoomed in (the map scrolls inside its frame, never the page)
+  const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.8 : 1));
 
   const bounds = useMemo(() => {
     if (p.venue) return { w: p.venue.width, h: p.venue.height };
@@ -94,16 +96,16 @@ export function FloorPlan(p: Props) {
   return (
     <div className="floorplan">
       <div className="fp-zoom" role="group" aria-label="Zoom">
-        <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} aria-label="Zoom out">−</button>
-        <span aria-live="polite">{Math.round(zoom * 100)}%</span>
-        <button type="button" onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.2).toFixed(1)))} aria-label="Zoom in">+</button>
-        <button type="button" onClick={() => setZoom(1)}>Fit</button>
+        <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} aria-label="Zoom out"><Icon name="zoomOut" size={16} /></button>
+        <span aria-live="polite" className="zoom-val">{Math.round(zoom * 100)}%</span>
+        <button type="button" onClick={() => setZoom((z) => Math.min(3, +(z + 0.2).toFixed(1)))} aria-label="Zoom in"><Icon name="zoomIn" size={16} /></button>
+        <button type="button" onClick={() => setZoom(1)} aria-label="Fit map to frame">Fit</button>
       </div>
       <div className="fp-scroll">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${bounds.w} ${bounds.h}`}
-          style={{ width: `${zoom * 100}%`, minWidth: zoom > 1 ? `${zoom * 100}%` : undefined }}
+          style={zoom === 1 ? { width: '100%', maxHeight: 'min(78vh, 920px)' } : { width: `${zoom * 100}%`, minWidth: `${zoom * 100}%` }}
           role="img"
           aria-label={p.ariaLabel ?? 'Venue floor plan'}
           onPointerMove={moveDrag}
@@ -238,15 +240,15 @@ export function FloorPlan(p: Props) {
 export function ZoneLegend() {
   return (
     <ul className="legend" aria-label="Map legend">
-      <li><span className="sw warm" /> Warm (estimate)</li>
+      <li><span className="sw warm" /> Warm</li>
       <li><span className="sw normal" /> Normal</li>
       <li><span className="sw cold" /> Draughty</li>
       <li><span className="sw closed" /> Closed</li>
-      <li>♿✓ verified access</li>
-      <li>♿? not verified</li>
-      <li>★ near stage</li>
-      <li>✎ zone set by planner</li>
-      <li>🔥 heater (ring = reach)</li>
+      <li><b>♿✓</b> verified access</li>
+      <li><b>♿?</b> not yet verified</li>
+      <li><b>★</b> near stage</li>
+      <li><b>✎</b> set by planner</li>
+      <li><span className="sw heat" /> heater reach</li>
     </ul>
   );
 }

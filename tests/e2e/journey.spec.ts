@@ -9,8 +9,8 @@ test('T01/T26/B03/B06 sample → rules → validate → publish → guest QR →
   await expect(page.locator('aside .rule-list li')).toHaveCount(5); // 5 drafts → 5 rules: 2 near-stage + apart + together + warm (\"Dadi\"=Saraswati duplicates the door rule, so it is added once)
   await generate(page);
   await expect(page.locator('.status-row')).toContainText('Complete & valid');
-  await expect(page.locator('.metric', { hasText: 'Seated' })).toContainText('428/428');
-  await expect(page.locator('.metric', { hasText: 'Wheelchair users' })).toContainText('5/5');
+  await expect(page.locator('.key-metrics .metric', { hasText: 'Seated' })).toContainText('428/428');
+  await expect(page.locator('.key-metrics .metric', { hasText: 'Wheelchair access' })).toContainText('5/5');
   await expect(page.locator('.run-info')).toContainText('this browser');
 
   await publishLatest(page);
@@ -40,11 +40,14 @@ test('T01/T26/B03/B06 sample → rules → validate → publish → guest QR →
 
   // Wedding day: heater failure + late family
   await goStep(page, /Wedding day/);
+  await page.getByRole('button', { name: /Heater failed/ }).click();
   await page.getByLabel('Heater that failed').selectOption({ index: 1 });
-  await page.locator('.incident', { hasText: 'Heater failed' }).getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('button', { name: 'Add change' }).click();
+  await page.getByRole('button', { name: /Late guests/ }).click();
   await page.getByPlaceholder('e.g. Joshi family (late)').fill('Joshi family (late)');
   await page.getByPlaceholder('Anil Joshi, Meera Joshi').fill('Anil Joshi, Meera Joshi, Tara Joshi');
-  await page.locator('form.incident').getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('button', { name: 'Add change' }).click();
+  await expect(page.locator('.chips li')).toHaveCount(2);
   await page.getByRole('button', { name: 'Preview repair options' }).click();
   await expect(page.locator('.option')).toHaveCount(2);
   await expect(page.getByText(/re-solving from scratch would move/)).toBeVisible();
@@ -53,7 +56,8 @@ test('T01/T26/B03/B06 sample → rules → validate → publish → guest QR →
   const pubBtn = page.getByRole('button', { name: /^Publish version \d+$/ });
   await expect(pubBtn).toBeVisible();
   await pubBtn.click();
-  await expect(page.locator('.pill.ok', { hasText: 'Live: v3' })).toBeVisible();
+  await expect(page.locator('.tag-live')).toHaveText('Live v3');
+  await expect(page.locator('.impact')).toHaveCount(0);
   await guest.reload();
   await expect(guest.getByText(/published seating version 3/)).toBeVisible();
   expect(before.length).toBeGreaterThan(0);

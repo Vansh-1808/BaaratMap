@@ -2,4 +2,3 @@
 > shaadi-seating-solver@1.0.0 typecheck
 > tsc --noEmit && tsc --noEmit -p amplify/tsconfig.json
 
-typecheck exit 0

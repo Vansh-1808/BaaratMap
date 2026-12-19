@@ -3,103 +3,109 @@ import type { Planner } from '../lib/usePlanner';
 import { emptyEventArgs, sampleEventArgs } from '../lib/sample';
 import { clearLocalData, persistOptIn } from '../lib/localRepo';
 import { cloudConfigured } from '../lib/cloud';
+import { Icon } from '../components/Icon';
 
 export function WelcomeStep({ P, user, onStart, onSignIn }: { P: Planner; user: string | null; onStart: () => void; onSignIn: () => void }) {
   const [title, setTitle] = useState('');
   const [optIn, setOptIn] = useState(persistOptIn.get());
   const local = P.backend.mode === 'local';
+
+  const startSample = async () => {
+    const args = await sampleEventArgs().catch((e) => {
+      P.toast('error', (e as Error).message);
+      return null;
+    });
+    if (args && (await P.createEvent(args))) onStart();
+  };
+
   return (
     <div className="welcome">
-      <section className="hero">
-        <h1>Every guest deserves a seat that feels like it was chosen for them.</h1>
-        <p className="lead">
-          Seat 400+ guests at a winter wedding: grandparents near heaters, wheelchair users at verified accessible tables, families together, feuding uncles apart. When things change on the day, replan without reshuffling everyone.
-        </p>
-        <div className="hero-actions">
-          <button
-            type="button"
-            className="primary big"
-            onClick={async () => {
-              const args = await sampleEventArgs().catch((e) => {
-                P.toast('error', (e as Error).message);
-                return null;
-              });
-              if (args && (await P.createEvent(args))) onStart();
-            }}
-          >
+      <section className="welcome-hero">
+        <span className="hero-mark" aria-hidden>
+          <Icon name="diya" size={30} />
+        </span>
+        <h1>Seat every guest with care.</h1>
+        <p className="lead">Plan seating for large winter weddings — warm spots for elders, verified access for wheelchair users, families together — and replan calmly when things change on the day.</p>
+      </section>
+
+      <section className="welcome-actions" aria-label="Get started">
+        <form
+          className="action-card"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await P.createEvent(emptyEventArgs(title))) onStart();
+          }}
+        >
+          <span className="action-icon"><Icon name="plus" size={22} /></span>
+          <h2>Create a wedding</h2>
+          <p className="muted">Start empty and import your guest list.</p>
+          <label className="sr-only" htmlFor="wedding-name">Wedding name</label>
+          <input id="wedding-name" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Wedding name, e.g. Sharma–Verma" maxLength={120} />
+          <button type="submit" className="primary">Create wedding</button>
+        </form>
+
+        <div className="action-card featured">
+          <span className="action-icon"><Icon name="sparkle" size={22} /></span>
+          <h2>Try a sample wedding</h2>
+          <p className="muted">428 fictional guests, a winter lawn with six heaters — ready to explore in one click.</p>
+          <button type="button" className="primary" onClick={startSample}>
             ✨ Try a sample wedding
           </button>
-          <span className="muted small">428 fictional guests · 44 tables · 6 heaters — nothing to type</span>
         </div>
       </section>
 
-      <section className="cards3">
-        <div className="card">
-          <h2>Start a new event</h2>
-          <label>
-            Wedding name
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Sharma–Verma wedding" maxLength={120} />
-          </label>
-          <button
-            type="button"
-            onClick={async () => {
-              if (await P.createEvent(emptyEventArgs(title))) onStart();
-            }}
-          >
-            Create event
-          </button>
-          <p className="muted small">You can import a CSV guest list in the next step.</p>
-        </div>
-
-        <div className="card">
-          <h2>Your events</h2>
-          {P.events.length === 0 && <p className="muted">No events yet.</p>}
+      {P.events.length > 0 && (
+        <section className="welcome-list" aria-labelledby="h-your">
+          <h2 id="h-your">Your weddings</h2>
           <ul className="event-list">
             {P.events.map((e) => (
               <li key={e.id}>
                 <button
                   type="button"
-                  className="link"
+                  className="event-open"
                   onClick={async () => {
                     await P.open(e.id);
                     onStart();
                   }}
                 >
-                  {e.title}
+                  <span className="event-open-title">{e.title}</span>
+                  <span className={`status-dot ${e.publishedVersionId ? 'live' : ''}`}>{e.publishedVersionId ? 'Published' : 'Draft'}</span>
+                  {e.synthetic && <span className="tag-sample">Sample</span>}
+                  <Icon name="chevronRight" />
                 </button>
-                <span className="muted small">
-                  {e.synthetic ? 'fictional · ' : ''}
-                  {e.publishedVersionId ? 'published' : 'draft'}
-                </span>
                 <button type="button" className="icon danger" aria-label={`Delete ${e.title}`} onClick={() => confirm(`Delete “${e.title}” and all its versions and guest links?`) && P.deleteEvent(e.id)}>
-                  🗑
+                  <Icon name="trash" />
                 </button>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
+      )}
 
-        <div className="card">
-          <h2>{local ? 'Local demo mode' : 'Signed in'}</h2>
-          {local ? (
-            <>
-              <p className="small">Everything runs in this browser. Fictional sample events are kept here; real guest data is <b>not</b> stored unless you allow it below.</p>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={optIn}
-                  onChange={(e) => {
-                    persistOptIn.set(e.target.checked);
-                    setOptIn(e.target.checked);
-                  }}
-                />
-                Keep my own (non-sample) events in this browser
-              </label>
+      <details className="welcome-privacy">
+        <summary>
+          <Icon name="shield" size={16} /> {local ? 'Privacy & data in this browser' : `Signed in as ${user}`}
+        </summary>
+        {local ? (
+          <div className="privacy-body">
+            <p>This demo runs entirely in your browser. Sample weddings are kept here; your own guest lists are not saved unless you allow it.</p>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={optIn}
+                onChange={(e) => {
+                  persistOptIn.set(e.target.checked);
+                  setOptIn(e.target.checked);
+                }}
+              />
+              Keep my own weddings in this browser
+            </label>
+            <div className="row">
               <button
                 type="button"
-                className="danger"
+                className="danger small"
                 onClick={() => {
-                  if (confirm('Delete all events stored in this browser?')) {
+                  if (confirm('Delete all weddings stored in this browser?')) {
                     clearLocalData();
                     location.reload();
                   }
@@ -108,16 +114,14 @@ export function WelcomeStep({ P, user, onStart, onSignIn }: { P: Planner; user: 
                 Clear local data
               </button>
               {cloudConfigured && !user && (
-                <p className="small">
-                  <button type="button" className="link" onClick={onSignIn}>Sign in</button> to keep events private in your AWS account.
-                </p>
+                <button type="button" className="link" onClick={onSignIn}>Sign in to keep weddings private in AWS</button>
               )}
-            </>
-          ) : (
-            <p className="small">Events are stored in DynamoDB and only visible to your account ({user}). Delete an event to remove its versions and guest links.</p>
-          )}
-        </div>
-      </section>
+            </div>
+          </div>
+        ) : (
+          <p className="privacy-body">Weddings are stored in your AWS account and only visible to you. Deleting a wedding removes its versions and guest links.</p>
+        )}
+      </details>
     </div>
   );
 }

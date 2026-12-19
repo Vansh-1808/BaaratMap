@@ -4,7 +4,9 @@ import type { Planner } from '../lib/usePlanner';
 import { diffAssignments, isStale, publishCheck, type PlanVersion } from '../../shared/plan';
 import { csvRow } from '../../shared/csv';
 import { seatUnitsOf } from '../../shared/units';
-import { Modal, StatusPill } from '../components/common';
+import { Modal, StatusPill, Empty } from '../components/common';
+import { Icon } from '../components/Icon';
+import { StepHeader, StepFooter, Section } from '../components/Layout';
 import { FloorPlan } from '../components/FloorPlan';
 import { download } from '../lib/download';
 import { occupancyOf } from './SeatingStep';
@@ -27,7 +29,7 @@ export function exportRosterCsv(title: string, v: PlanVersion, staffFields: bool
   download(`seating-v${v.versionNo}-${state}.csv`, lines.join('\n'), 'text/csv');
 }
 
-export function PublishStep({ P, next }: { P: Planner; next: () => void }) {
+export function PublishStep({ P, next, back }: { P: Planner; next: () => void; back: () => void }) {
   const ev = P.event!;
   const latest = P.latest;
   const pub = P.published;
@@ -62,26 +64,43 @@ export function PublishStep({ P, next }: { P: Planner; next: () => void }) {
 
   return (
     <section className="step" aria-labelledby="h-publish">
-      <div className="step-head">
-        <div>
-          <h1 id="h-publish">5 · Publish & share</h1>
-          <p className="muted">Publishing makes a plan the live version that guest links show. Only complete, current plans that pass the independent validator can be published; the server re-checks before accepting.</p>
-        </div>
-        <button type="button" onClick={next} disabled={!pub}>Wedding-day command centre →</button>
-      </div>
-
+      <StepHeader
+        id="h-publish"
+        title="Publish & share"
+        sub="Publishing makes a plan the one guests see. Only complete plans that pass the safety check can be published — and the server checks again."
+        actions={
+          latest && gate?.ok && latest.state !== 'published' ? (
+            <button type="button" className="primary" disabled={!!P.busy} onClick={() => setConfirmV(latest)}>
+              <Icon name="send" /> Publish version {latest.versionNo}
+            </button>
+          ) : pub ? (
+            <button type="button" className="primary" onClick={next}>
+              Wedding-day command centre <Icon name="chevronRight" />
+            </button>
+          ) : undefined
+        }
+      />
+      {!latest && (
+        <Empty>
+          <Icon name="send" size={28} />
+          <h2>Nothing to publish yet</h2>
+          <p>Generate a seating plan first.</p>
+          <button type="button" className="primary" onClick={back}>Go to seating</button>
+        </Empty>
+      )}
+      <div className="publish-grid">
       {latest && gate && (
         <div className="card publish-gate">
-          <div className="row">
-            <h2>Latest: version {latest.versionNo}</h2>
+          <div className="card-head">
+            <h2>Version {latest.versionNo}</h2>
             <StatusPill status={latest.status} stale={isStale(ev, latest)} />
             {latest.state === 'published' && <span className="pill ok">Live</span>}
           </div>
           {gate.ok ? (
             latest.state === 'published' ? (
-              <p>This version is live.</p>
+              <p className="ok-text"><Icon name="check" /> This version is live. Guest links show it now.</p>
             ) : (
-              <p>✓ Ready to publish: all {gate.report.metrics.attending} attending guests are seated and every mandatory rule holds.</p>
+              <p className="ok-text"><Icon name="check" /> Ready: all {gate.report.metrics.attending} guests are seated and every mandatory rule holds.</p>
             )
           ) : (
             <div className="callout bad">
@@ -89,29 +108,31 @@ export function PublishStep({ P, next }: { P: Planner; next: () => void }) {
               <ul>{gate.reasons.map((r, k) => <li key={k}>{r}</li>)}</ul>
             </div>
           )}
-          <div className="row">
-            <button type="button" className="primary" disabled={!gate.ok || latest.state === 'published' || !!P.busy} onClick={() => setConfirmV(latest)}>
+          {latest.state !== 'published' && (
+            <button type="button" className="primary" disabled={!gate.ok || !!P.busy} onClick={() => setConfirmV(latest)}>
               Publish version {latest.versionNo}
             </button>
-            <button type="button" onClick={() => exportRosterCsv(ev.title, latest, staff)}>⬇ CSV roster</button>
-            <button type="button" onClick={() => setPrintV(latest)}>🖨 Print roster</button>
-            <label className="check small">
-              <input type="checkbox" checked={staff} onChange={(e) => setStaff(e.target.checked)} /> Include staff-only needs column (elder / wheelchair)
-            </label>
+          )}
+          <div className="export-row">
+            <span className="muted small">Export</span>
+            <button type="button" className="ghost small" onClick={() => exportRosterCsv(ev.title, latest, staff)}><Icon name="download" size={16} /> CSV roster</button>
+            <button type="button" className="ghost small" onClick={() => setPrintV(latest)}><Icon name="print" size={16} /> Print roster</button>
           </div>
+          <label className="check small">
+            <input type="checkbox" checked={staff} onChange={(e) => setStaff(e.target.checked)} /> Include staff-only notes (elder / wheelchair) in exports
+          </label>
         </div>
       )}
-      {!latest && <div className="empty">Generate a seating plan first.</div>}
 
-      <div className="card">
-        <h2>Guest links & QR codes</h2>
+      <div className="card links-card">
+        <div className="card-head"><h2>Guest links & QR codes</h2></div>
         {!pub ? (
-          <p className="muted">Publish a plan first. Each household gets a private link; guests only see their own household’s tables from the published version.</p>
+          <p className="muted">Publish a plan first. Then each household gets a private link and QR code showing only their own table.</p>
         ) : (
           <>
             <p className="small">
-              One link per household, with a 256-bit random token. Only a hash of each token is stored, so <b>links are shown once</b> — print or send them now. Creating new links revokes the old ones.
-              {P.backend.mode === 'local' && <b className="warn-text"> Local demo: links only open in this browser. Deploy the AWS backend for guests’ phones.</b>}
+              Each household gets a private link that shows only their own table. Links are shown once — print or send them now. Creating new links turns off the old ones.
+              {P.backend.mode === 'local' && <span className="warn-text"> Local demo: links open only in this browser.</span>}
             </p>
             <div className="row">
               <button
@@ -128,23 +149,24 @@ export function PublishStep({ P, next }: { P: Planner; next: () => void }) {
               >
                 {tokens.length ? 'Create new links' : 'Create guest links'}
               </button>
-              <button type="button" disabled={!!P.busy} onClick={() => P.withBusy('Revoking', async () => P.toast('success', `${await P.backend.revokeInvitations({ eventId: ev.id })} link(s) revoked.`)).then(() => setTokens([]))}>
+              <button type="button" className="ghost" disabled={!!P.busy} onClick={() => P.withBusy('Revoking', async () => P.toast('success', `${await P.backend.revokeInvitations({ eventId: ev.id })} link(s) revoked.`)).then(() => setTokens([]))}>
                 Revoke all links
               </button>
               {tokens.length > 0 && (
                 <>
-                  <button type="button" onClick={() => download('guest-links.csv', [csvRow(['household', 'guests', 'link']), ...tokens.map((t) => csvRow([t.householdLabel, t.guestIds.length, inviteUrl(t.token)]))].join('\n'), 'text/csv')}>
-                    ⬇ Links CSV
+                  <button type="button" className="ghost small" onClick={() => download('guest-links.csv', [csvRow(['household', 'guests', 'link']), ...tokens.map((t) => csvRow([t.householdLabel, t.guestIds.length, inviteUrl(t.token)]))].join('\n'), 'text/csv')}>
+                    <Icon name="download" size={16} /> Links CSV
                   </button>
                   <button
                     type="button"
+                    className="ghost small"
                     onClick={() => {
                       document.body.classList.add('print-qr');
                       window.print();
                       setTimeout(() => document.body.classList.remove('print-qr'), 500);
                     }}
                   >
-                    🖨 Print QR cards
+                    <Icon name="print" size={16} /> Print QR cards
                   </button>
                 </>
               )}
@@ -167,12 +189,14 @@ export function PublishStep({ P, next }: { P: Planner; next: () => void }) {
         )}
       </div>
 
-      <div className="card">
-        <h2>Version history</h2>
-        <p className="small muted">Versions are never overwritten. Rolling back restores an older plan (and its guest list/venue/rules) as a <b>new</b> draft.</p>
+      </div>
+
+      <Section title="Version history" count={P.versions.length}>
+        <p className="small muted">Versions are never overwritten. Rolling back restores an older plan (with its guest list, venue and rules) as a <b>new</b> draft.</p>
+        <div className="table-wrap">
         <table className="grid">
           <thead>
-            <tr><th>#</th><th>Created</th><th>How</th><th>Engine</th><th>Seated</th><th>Status</th><th>State</th><th><span className="sr-only">Actions</span></th></tr>
+            <tr><th>#</th><th>Created</th><th>How</th><th className="hide-sm">Engine</th><th>Seated</th><th className="hide-sm">Status</th><th>State</th><th><span className="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             {[...P.versions].reverse().map((v) => (
@@ -180,27 +204,29 @@ export function PublishStep({ P, next }: { P: Planner; next: () => void }) {
                 <td>{v.versionNo}</td>
                 <td>{new Date(v.createdAt).toLocaleString()}</td>
                 <td>{v.origin}{v.note ? <div className="small muted">{v.note}</div> : null}</td>
-                <td>{v.engine === 'aws-lambda' ? 'AWS Lambda' : v.engine}</td>
+                <td className="hide-sm">{v.engine === 'aws-lambda' ? 'AWS Lambda' : v.engine}</td>
                 <td>{v.report.metrics.assigned}/{v.report.metrics.attending}</td>
-                <td><StatusPill status={v.status} /></td>
+                <td className="hide-sm"><StatusPill status={v.status} /></td>
                 <td>{v.state === 'published' ? <span className="pill ok">Live</span> : v.state}</td>
                 <td className="row">
-                  {pub && v.id !== pub.id && <button type="button" onClick={() => setCompare(v)}>Compare</button>}
-                  {v.id !== latest?.id && <button type="button" onClick={() => confirm(`Restore version ${v.versionNo} as a new draft? The live version stays live until you publish.`) && P.rollback(v.id)}>Roll back</button>}
-                  <button type="button" onClick={() => exportRosterCsv(ev.title, v, staff)}>CSV</button>
+                  {pub && v.id !== pub.id && <button type="button" className="ghost small" onClick={() => setCompare(v)}>Compare</button>}
+                  {v.id !== latest?.id && <button type="button" className="ghost small" onClick={() => confirm(`Restore version ${v.versionNo} as a new draft? The live version stays live until you publish.`) && P.rollback(v.id)}>Roll back</button>}
+                  <button type="button" className="ghost small" onClick={() => exportRosterCsv(ev.title, v, staff)} aria-label={`Download CSV for version ${v.versionNo}`}><Icon name="download" size={16} /></button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+        </div>
+      </Section>
+      <StepFooter back={back} next={pub ? next : undefined} nextLabel="Wedding day" />
 
       {confirmV && (
         <Modal title={`Publish version ${confirmV.versionNo}?`} onClose={() => setConfirmV(null)}>
           <p>Guests with links will see these tables{pub ? ` instead of version ${pub.versionNo}` : ''}. The server validates the plan again before accepting it.</p>
           {pub && <ChangeSummary a={pub} b={confirmV} />}
           <div className="row end">
-            <button type="button" onClick={() => setConfirmV(null)}>Cancel</button>
+            <button type="button" className="ghost" onClick={() => setConfirmV(null)}>Cancel</button>
             <button type="button" className="primary" onClick={async () => (await P.publish(confirmV.id), setConfirmV(null))}>Publish</button>
           </div>
         </Modal>

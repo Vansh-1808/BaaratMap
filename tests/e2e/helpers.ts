@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 export async function startSample(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: '✨ Try a sample wedding' }).click();
-  await expect(page.getByRole('heading', { name: '1 · Guests' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Guests', level: 1 })).toBeVisible();
 }
 
 export async function goStep(page: Page, name: RegExp) {
@@ -34,5 +34,5 @@ export async function publishLatest(page: Page) {
   await goStep(page, /Publish/);
   await page.getByRole('button', { name: /^Publish version \d+$/ }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Publish' }).click();
-  await expect(page.locator('.pill.ok', { hasText: /Live: v\d+/ })).toBeVisible();
+  await expect(page.locator('.tag-live')).toBeVisible();
 }

@@ -61,3 +61,16 @@
 ## Known issues
 - `npm ci` fails lockfile validation in the Amplify CLI dependency tree (`zod`, `@opentelemetry/core`). Reproduced with a freshly generated lockfile; CI uses `npm install` against the lockfile.
 - Real AWS behaviour (Cognito, AppSync argument encoding, DynamoDB adapter, Bedrock) is unverified. See `DEPLOYMENT.md`.
+
+---
+
+## UI/UX refinement pass — results (2026-12-19)
+| Check | Result |
+|---|---|
+| `npm run typecheck` (app + shared + amplify) | pass (`docs/evidence/typecheck.txt`) |
+| `npm test`: legacy solver suite + Vitest | legacy "All checks passed"; Vitest 83/83 (`docs/evidence/unit-test-output.txt`) |
+| Playwright E2E (Chrome) | 13/13 passed (`docs/evidence/e2e-output.txt`) |
+| `npm run build` | pass |
+| Screenshot walk: welcome, guests, venue, rules, seating, table drawer, publish, wedding day (incident + results), guest invite at 1440 / 1024 / 768 / 390 px | 44 screenshots; horizontal overflow 0 at every width; no page errors. Inspected by eye; regressions fixed (see the implementation log). |
+
+Note: full-page screenshots draw fixed toasts at their viewport position partway down the page; on screen they sit bottom-right and do not cover content.

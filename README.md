@@ -8,6 +8,8 @@ Built for **AWS Winter Hacks 2026** (WeMakeDevs × AWS Builder Center). Theme: w
 
 ![Seating view](docs/evidence/ui-seating-1440.png)
 
+![Wedding-day repair](docs/evidence/ui-wedding-day.png)
+
 ## The problem
 A 400-guest December wedding has:
 - open lawns and a cold gate;

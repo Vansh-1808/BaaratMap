@@ -3,13 +3,16 @@ import type { Planner } from '../lib/usePlanner';
 import type { SolveInput, Table, Zone } from '../../shared/types';
 import { comfortOf, generateHall, generateVenue, tableXY, isVerifiedAccessible, CELL_W, CELL_H, MARGIN_X, STAGE_H } from '../../shared/venue';
 import { FloorPlan, ZoneLegend } from '../components/FloorPlan';
+import { Icon } from '../components/Icon';
+import { StepHeader, StepFooter, Stat } from '../components/Layout';
 
-export function VenueStep({ P, next }: { P: Planner; next: () => void }) {
+export function VenueStep({ P, next, back }: { P: Planner; next: () => void; back: () => void }) {
   const input = P.event!.input;
   const venue = input.venue;
   const [sel, setSel] = useState<string | null>(null);
   const [feat, setFeat] = useState<string | null>(null);
   const [radius, setRadius] = useState(true);
+  const [panel, setPanel] = useState(true);
   const [layout, setLayout] = useState({ count: input.tables.length, cap: input.tables[0]?.capacity ?? 10, perRow: Math.max(1, ...input.tables.map((t) => t.col + 1)) });
 
   const table = input.tables.find((t) => t.id === sel) ?? null;
@@ -36,29 +39,34 @@ export function VenueStep({ P, next }: { P: Planner; next: () => void }) {
 
   return (
     <section className="step" aria-labelledby="h-venue">
-      <div className="step-head">
-        <div>
-          <h1 id="h-venue">2 · Venue & winter comfort</h1>
-          <p className="muted">Drag tables and heaters, or select one and use the arrow keys. Comfort is a <b>relative estimate (0–100)</b> from heaters, the entrance draught and cover — not a temperature. Accessible tables count for wheelchair users only after someone <b>verifies the route on site</b>.</p>
-        </div>
-        <button type="button" className="primary" onClick={next}>Continue to rules →</button>
+      <StepHeader
+        id="h-venue"
+        title="Venue"
+        sub="Arrange tables and heaters. Each table gets a comfort estimate from heaters and the entrance draught — an estimate, not a temperature."
+        actions={
+          <button type="button" className="primary" onClick={next}>
+            Continue to rules <Icon name="chevronRight" />
+          </button>
+        }
+      />
+
+      <div className="kpis" aria-label="Venue summary">
+        <Stat icon="table" value={input.tables.filter((t) => t.active !== false).length} label="tables" />
+        <Stat value={zones.seats} label="seats" />
+        <Stat icon="flame" value={zones.warm} label="warm" />
+        <Stat value={zones.normal} label="normal" />
+        <Stat value={zones.draughty} label="draughty" />
+        {zones.closed > 0 && <Stat value={zones.closed} label="closed" />}
+        <Stat icon="wheelchair" value={zones.verified} label="verified accessible" tone={zones.verified ? 'ok' : 'warn'} />
+        {zones.unverified > 0 && <Stat icon="alert" value={zones.unverified} label="accessible, not verified" tone="warn" />}
       </div>
 
-      <div className="kpis">
-        <span><b>{zones.warm}</b> warm</span>
-        <span><b>{zones.normal}</b> normal</span>
-        <span><b>{zones.draughty}</b> draughty</span>
-        {zones.closed > 0 && <span><b>{zones.closed}</b> closed</span>}
-        <span><b>{zones.seats}</b> seats</span>
-        <span><b>{zones.verified}</b> verified accessible</span>
-        {zones.unverified > 0 && <span className="warn-text"><b>{zones.unverified}</b> accessible but unverified</span>}
-      </div>
-
-      <div className="venue-layout">
+      <div className={`venue-layout ${panel ? '' : 'panel-closed'}`}>
         <div className="map-col">
-          <div className="toolbar">
+          <div className="map-toolbar">
             <button
               type="button"
+              className="secondary small"
               onClick={() =>
                 P.updateInput((i) => {
                   const n = i.tables.length + 1;
@@ -67,38 +75,44 @@ export function VenueStep({ P, next }: { P: Planner; next: () => void }) {
                   const maxRow = Math.max(0, ...i.tables.map((t) => t.row));
                   const t: Table = { id: `T${k}`, name: `Table ${k}`, capacity: layout.cap, zone: 'normal', nearStage: false, accessible: false, accessVerified: false, wheelchairSpaces: 0, active: true, covered: true, row: maxRow + 1, col: 0, x: MARGIN_X, y: STAGE_H + 80 + (maxRow + 1) * CELL_H };
                   setSel(t.id);
+                  setPanel(true);
                   return { ...i, tables: [...i.tables, t] };
                 })
               }
             >
-              ➕ Table
+              <Icon name="plus" size={16} /> Table
             </button>
-            {venue && (
+            {venue ? (
               <button
                 type="button"
+                className="secondary small"
                 onClick={() =>
                   setVenue((v) => {
                     let k = v.features.filter((f) => f.type === 'heater').length + 1;
                     while (v.features.some((f) => f.id === `H${k}`)) k++;
                     setFeat(`H${k}`);
+                    setPanel(true);
                     return { ...v, features: [...v.features, { id: `H${k}`, type: 'heater', x: v.width / 2, y: v.height / 2, radius: 280, active: true, label: `Heater ${k}` }] };
                   })
                 }
               >
-                ➕ Heater
+                <Icon name="flame" size={16} /> Heater
               </button>
+            ) : (
+              <button type="button" className="secondary small" onClick={() => P.updateInput((i) => ({ ...i, venue: generateVenue(i.tables) }))}>Add heaters & entrance</button>
             )}
-            {!venue && (
-              <button type="button" onClick={() => P.updateInput((i) => ({ ...i, venue: generateVenue(i.tables) }))}>Add comfort model (heaters + entrance)</button>
-            )}
-            <label className="check">
-              <input type="checkbox" checked={radius} onChange={(e) => setRadius(e.target.checked)} /> Show heater/draught reach
+            <span className="grow" />
+            <label className="check small">
+              <input type="checkbox" checked={radius} onChange={(e) => setRadius(e.target.checked)} /> Heat & draught
             </label>
             {venue && (
-              <label className="check">
+              <label className="check small">
                 <input type="checkbox" checked={venue.openAir} onChange={(e) => setVenue((v) => ({ ...v, openAir: e.target.checked }))} /> Open-air lawn
               </label>
             )}
+            <button type="button" className="icon panel-toggle" aria-expanded={panel} aria-controls="venue-panel" onClick={() => setPanel((x) => !x)} aria-label={panel ? 'Hide side panel' : 'Show side panel'}>
+              <Icon name="panel" />
+            </button>
           </div>
           <FloorPlan
             tables={input.tables}
@@ -122,7 +136,7 @@ export function VenueStep({ P, next }: { P: Planner; next: () => void }) {
           <ZoneLegend />
         </div>
 
-        <aside className="inspector" aria-label="Inspector">
+        <aside className="inspector" id="venue-panel" aria-label="Details" hidden={!panel}>
           {table && (
             <div className="card">
               <h2>{table.name}</h2>
@@ -149,9 +163,9 @@ export function VenueStep({ P, next }: { P: Planner; next: () => void }) {
                     <label>Wheelchair spaces<input type="number" min={1} max={10} value={table.wheelchairSpaces ?? 2} onChange={(e) => setTable(table.id, { wheelchairSpaces: Math.max(1, Math.min(10, Math.round(+e.target.value || 1))) })} /></label>
                     <label className="check verify">
                       <input type="checkbox" checked={table.accessVerified === true} onChange={(e) => setTable(table.id, { accessVerified: e.target.checked })} />
-                      Someone checked on site: step-free route and a clear space at this table
+                      Checked on site: step-free route and a clear space
                     </label>
-                    {!table.accessVerified && <p className="small warn-text">Not used for wheelchair users until verified.</p>}
+                    {!table.accessVerified && <p className="small warn-text">Wheelchair users are only seated here once this is checked.</p>}
                   </>
                 )}
               </fieldset>
@@ -189,7 +203,12 @@ export function VenueStep({ P, next }: { P: Planner; next: () => void }) {
               )}
             </div>
           )}
-          {!table && !feature && <div className="card muted">Select a table or heater on the map to inspect it.</div>}
+          {!table && !feature && (
+            <div className="card hint-card">
+              <Icon name="info" />
+              <p>Select a table or heater on the map to edit it. Drag to move, or use the arrow keys after selecting.</p>
+            </div>
+          )}
 
           <details className="card">
             <summary>Rebuild layout</summary>
@@ -213,7 +232,7 @@ export function VenueStep({ P, next }: { P: Planner; next: () => void }) {
             <p className="small muted">New accessible tables start <b>unverified</b>.</p>
           </details>
 
-          <details className="card" open>
+          <details className="card">
             <summary>Seating settings</summary>
             <label className="check"><input type="checkbox" checked={input.settings.includeMaybe} onChange={(e) => setSettings({ includeMaybe: e.target.checked })} /> Reserve seats for “maybe” RSVPs</label>
             <label className="check"><input type="checkbox" checked={input.settings.keepFamiliesTogether} onChange={(e) => setSettings({ keepFamiliesTogether: e.target.checked })} /> Keep families together where possible</label>
@@ -229,6 +248,7 @@ export function VenueStep({ P, next }: { P: Planner; next: () => void }) {
           </details>
         </aside>
       </div>
+      <StepFooter back={back} next={next} nextLabel="Continue to rules" />
     </section>
   );
 }

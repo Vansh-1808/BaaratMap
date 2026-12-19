@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { GuestViewData } from '../shared/invite';
 import { cloudConfigured } from './lib/cloud';
 import { cloudBackend, localBackend } from './lib/backend';
+import { Icon } from './components/Icon';
 
 /**
  * Mobile guest view. The token is in the URL fragment (#/invite/…), which browsers never send to
@@ -43,63 +44,92 @@ export function GuestPage({ token }: { token: string }) {
 
   return (
     <main className="guest">
-      <div className="guest-card">
-        <p className="guest-brand" aria-hidden>🪔</p>
-        {state.loading && <p role="status">Finding your table…</p>}
+      <article className="invite">
+        <span className="invite-mark" aria-hidden><Icon name="diya" size={28} /></span>
+        {state.loading && (
+          <p role="status" className="invite-loading">
+            <span className="spinner" aria-hidden /> Finding your table…
+          </p>
+        )}
         {state.error && (
           <>
-            <h1>Sorry</h1>
+            <h1>We couldn't open this invitation</h1>
             <p>{msg[state.error] ?? msg.invalid}</p>
             {!cloudConfigured && <p className="small muted">(Local demo: guest links only open in the browser where they were created.)</p>}
           </>
         )}
         {state.data && <GuestCard d={state.data} />}
-      </div>
+      </article>
     </main>
   );
 }
 
 function GuestCard({ d }: { d: GuestViewData }) {
   const tables = [...new Set(d.guests.map((g) => g.tableId).filter((x): x is string => !!x))];
-  const date = d.date ? new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+  const date = d.date ? new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const single = tables.length === 1;
+  const tableName = single ? d.guests.find((g) => g.tableId === tables[0])?.table : null;
   return (
     <>
-      <p className="muted">{d.eventTitle}</p>
-      <h1>Namaste{d.guests.length === 1 ? `, ${d.guests[0].name.split(' ')[0]}` : ''}! 🙏</h1>
-      {date && <p className="muted">{date}{d.time ? ` · ${d.time}` : ''}{d.venueName ? ` · ${d.venueName}` : ''}</p>}
-      <ul className="guest-tables">
+      <p className="invite-kicker">You are warmly welcomed to</p>
+      <h1 className="invite-title">{d.eventTitle}</h1>
+      {(date || d.venueName) && (
+        <p className="invite-when">
+          {date && <span><Icon name="calendar" size={16} /> {date}{d.time ? ` · ${d.time}` : ''}</span>}
+          {d.venueName && <span><Icon name="pin" size={16} /> {d.venueName}</span>}
+        </p>
+      )}
+      <div className="invite-rule" aria-hidden />
+      {single && tableName ? (
+        <div className="invite-table">
+          <span className="invite-label">Your table</span>
+          <b className="table-name">{tableName}</b>
+        </div>
+      ) : (
+        <span className="invite-label center">Your tables</span>
+      )}
+      <ul className="guest-tables" aria-label="Guests and tables">
         {d.guests.map((g, k) => (
           <li key={k}>
             <span>{g.name}</span>
-            <b className="table-name">{g.table ?? 'Seat to be confirmed'}</b>
+            {single ? <span className="muted small">{g.table ? 'seated together' : 'seat to be confirmed'}</span> : <b className="table-name small-table">{g.table ?? 'To be confirmed'}</b>}
           </li>
         ))}
       </ul>
-      {tables.slice(0, 4).map((tid) => {
-        const g = d.guests.find((x) => x.tableId === tid && x.directions);
-        return g ? <p key={tid} className="directions">🧭 {g.directions}</p> : null;
-      })}
-      {d.guests
-        .filter((g) => g.accessibleRoute)
-        .map((g, k) => (
-          <p key={k} className="directions">♿ {g.name}: {g.table} has a step-free route and wheelchair space. Venue staff at the entrance can guide you.</p>
-        ))}
-      <svg viewBox={`0 0 ${d.map.width} ${d.map.height}`} className="guest-map" role="img" aria-label={`Map: your table${tables.length > 1 ? 's are' : ' is'} highlighted`}>
+      <div className="invite-directions">
+        {tables.slice(0, 4).map((tid) => {
+          const g = d.guests.find((x) => x.tableId === tid && x.directions);
+          return g ? (
+            <p key={tid} className="directions"><Icon name="arrowRight" size={16} /> {g.directions}</p>
+          ) : null;
+        })}
+        {d.guests
+          .filter((g) => g.accessibleRoute)
+          .map((g, k) => (
+            <p key={k} className="directions access"><Icon name="wheelchair" size={16} /> {g.name}: {g.table} has a step-free route and wheelchair space. Staff at the entrance can guide you.</p>
+          ))}
+      </div>
+      <svg viewBox={`0 0 ${d.map.width} ${d.map.height}`} className="guest-map" role="img" aria-label={`Venue map with your table${tables.length > 1 ? 's' : ''} highlighted`}>
         <rect width={d.map.width} height={d.map.height} className="fp-floor" />
         {d.map.stage && <rect x={d.map.stage.x} y={d.map.stage.y} width={d.map.stage.w} height={d.map.stage.h} rx={10} className="fp-stage" />}
         {d.map.stage && <text x={d.map.stage.x + d.map.stage.w / 2} y={d.map.stage.y + d.map.stage.h / 2 + 8} textAnchor="middle" className="fp-stage-label">STAGE</text>}
-        {d.map.entrance && <text x={d.map.entrance.x} y={d.map.entrance.y - 12} textAnchor="middle" className="fp-entrance-label">🚪 Entrance</text>}
+        {d.map.entrance && (
+          <g>
+            <rect x={d.map.entrance.x - 80} y={d.map.entrance.y - 36} width={160} height={34} rx={8} className="fp-entrance" />
+            <text x={d.map.entrance.x} y={d.map.entrance.y - 13} textAnchor="middle" className="fp-entrance-label">Entrance</text>
+          </g>
+        )}
         {d.map.tables.map((t) => {
           const mine = tables.includes(t.id);
           return (
             <g key={t.id} transform={`translate(${t.x},${t.y})`}>
-              <circle r={mine ? 54 : 40} className={mine ? 'guest-mine' : 'guest-other'} />
-              {mine && <text y={8} textAnchor="middle" className="guest-mine-label">{t.name.replace('Table ', 'T')}</text>}
+              <circle r={mine ? 56 : 38} className={mine ? 'guest-mine' : 'guest-other'} />
+              {mine && <text y={9} textAnchor="middle" className="guest-mine-label">{t.name.replace('Table ', 'T')}</text>}
             </g>
           );
         })}
       </svg>
-      <p className="small muted">Showing published seating version {d.versionNo}{d.publishedAt ? `, updated ${new Date(d.publishedAt).toLocaleString()}` : ''}. Reload this page for the latest.</p>
+      <p className="invite-foot">Showing published seating version {d.versionNo}{d.publishedAt ? ` · updated ${new Date(d.publishedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : ''}. Reload for the latest.</p>
     </>
   );
 }

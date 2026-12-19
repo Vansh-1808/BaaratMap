@@ -51,7 +51,7 @@ export function usePlanner(backend: PlannerBackend) {
   const toast = useCallback((kind: Toast['kind'], text: string, details?: string[]) => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t.slice(-3), { id, kind, text, details }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 9000 : 4500);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 9000 : 3500);
   }, []);
 
   const refreshList = useCallback(async () => {
