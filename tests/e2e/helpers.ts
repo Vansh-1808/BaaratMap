@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 export async function startSample(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: '✨ Try a sample wedding' }).click();
+  await page.getByRole('button', { name: /Try a sample wedding/i }).click();
   await expect(page.getByRole('heading', { name: 'Guests', level: 1 })).toBeVisible();
 }
 

@@ -7,7 +7,7 @@ for (const w of [390, 1024, 1440]) {
     await page.goto('/');
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(await overflow()).toBeLessThanOrEqual(1);
-    await page.getByRole('button', { name: '✨ Try a sample wedding' }).click();
+    await page.getByRole('button', { name: /Try a sample wedding/i }).click();
     await goStep(page, /Venue/);
     expect(await overflow()).toBeLessThanOrEqual(1);
     await generate(page);
@@ -23,7 +23,7 @@ test('T28 keyboard-only: start sample, select and move a table with arrow keys',
   let found = false;
   for (let k = 0; k < 10 && !found; k++) {
     await page.keyboard.press('Tab');
-    found = (await page.evaluate(() => document.activeElement?.textContent ?? '')).includes('Try a sample wedding');
+    found = /try a sample wedding/i.test(await page.evaluate(() => document.activeElement?.textContent ?? ''));
   }
   expect(found).toBe(true);
   await page.keyboard.press('Enter');

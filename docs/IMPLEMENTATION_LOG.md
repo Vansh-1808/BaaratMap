@@ -218,3 +218,17 @@ Goal: a premium, minimal design inspired by Indian winter weddings (burgundy, iv
 **Bugs found and fixed during the pass:** duplicate "Generate seating plan" buttons; a square focus box on clicked SVG tables; the map cropping the venue at 100%; a disabled publish button showing after publishing; the tablet venue panel stacking far below the map; overly tall rule cards; a select on every drawer row.
 
 **Tests updated:** E2E selectors for the new controls (Move… → Confirm move, incident cards → Add change, `.key-metrics` scope, `.tag-live` badge). No test was removed or weakened. All behaviour assertions still run.
+
+---
+
+## Landing page redesign (branch `ui/landing`)
+Scope: only the landing page (`src/steps/WelcomeStep.tsx`) and new landing-only modules in `src/landing/`. The planner screens, algorithms, validation, auth and AWS code are unchanged. No new dependencies or images: all art is inline SVG with CSS animation (+9 KB gzipped).
+
+- **Hero:** split layout with the headline "Big Shaadi. Happy Guests. Zero Seating Chaos.", **Plan Your Wedding** (opens an inline name form that calls the existing `createEvent`) and **Try a Sample Wedding** (existing sample flow). Both fire a short confetti burst.
+- **Animated venue (`HeroVenue`):** guests walk to seats grouped by family, elders sit by the heaters and a wheelchair user goes to the accessible table. Then a late RSVP arrives and the plan is repaired by moving one guest. Pauses off-screen and shows a static final state for reduced motion.
+- **Decor:** marigold toran, twinkling fairy lights, swaying lanterns, a Mughal arch frame and falling petals, kept away from the headline and buttons.
+- **Measured numbers only (`src/landing/benchmarks.ts`):** 428/428 seated (7/7 runs), 652 ms median, 2,000-guest test, and the T09 emergency (400 vs 3 moved, 99.25% fewer, 99.3% kept their table), labelled as a synthetic benchmark.
+- **Capabilities:** four asymmetric panels (Keep Dadi Warm, A Seat for Everyone, No Family Drama, Last-Minute? No Problem!), each with its own illustration and motion.
+- **Impact section:** two grids of the 428 sample guests that light up the moved guests (400 vs 3), animated counters, and a Replay button.
+- **Navigation:** a light sticky nav (Features, Impact, Your weddings) using buttons rather than `#` links, so the hash-routed guest invites are unaffected. The backend status badge stays small, and its details open only on click (they now close on an outside click or Escape). Saved weddings, sign-in and privacy controls are kept.
+- **Bug found and fixed during the work:** the dot-picking generator overflowed JavaScript's safe integer range and looped forever, freezing the page. It was replaced with a 32-bit-safe shuffle.

@@ -20,6 +20,18 @@ export function StatusPill({ status, stale }: { status: PlanStatus; stale?: bool
 export function CloudBadge() {
   const s = useCloudStatus();
   const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => wrap.current && !wrap.current.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
   const label: Record<typeof s.state, string> = {
     local: 'Local demo · browser only',
     configured: 'AWS ready · sign in',
@@ -29,7 +41,7 @@ export function CloudBadge() {
     unavailable: 'AWS unavailable',
   };
   return (
-    <div className="cloud-badge-wrap">
+    <div className="cloud-badge-wrap" ref={wrap}>
       <button type="button" className={`cloud-badge ${s.state}`} aria-expanded={open} aria-label={`Backend status: ${label[s.state]}`} onClick={() => setOpen((o) => !o)}>
         <span className="dot" aria-hidden /> {label[s.state]}
       </button>

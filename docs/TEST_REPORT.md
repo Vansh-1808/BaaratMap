@@ -74,3 +74,14 @@
 | Screenshot walk: welcome, guests, venue, rules, seating, table drawer, publish, wedding day (incident + results), guest invite at 1440 / 1024 / 768 / 390 px | 44 screenshots; horizontal overflow 0 at every width; no page errors. Inspected by eye; regressions fixed (see the implementation log). |
 
 Note: full-page screenshots draw fixed toasts at their viewport position partway down the page; on screen they sit bottom-right and do not cover content.
+
+---
+
+## Landing page redesign — results (2026-12-19)
+| Check | Result |
+|---|---|
+| `npm run typecheck` | pass |
+| `npm test`: legacy suite + Vitest | "All checks passed"; 83/83 |
+| Playwright E2E (Chrome) | 13/13 passed. Selectors updated to `/Try a sample wedding/i` for the new title-case button. |
+| Visual check at 1440 / 1024 / 768 / 390 px | Hero at several animation phases, the full page after scroll reveals, and the plan form. Horizontal overflow 0 at every width, no page errors, both CTAs visible without scrolling. Screenshots: `docs/evidence/ui-landing-*.png` |
+| Reduced motion | Static final states, no petals or confetti (`docs/evidence/ui-landing-reduced-motion.png`) |
