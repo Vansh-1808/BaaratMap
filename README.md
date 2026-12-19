@@ -79,7 +79,7 @@ flowchart LR
 
 ## Run locally
 ```bash
-nvm use            # Node 22 (.nvmrc)
+nvm use            # Node 26 (.nvmrc)
 npm install        # see "Known issues" for why not npm ci
 npm run dev        # http://localhost:5173 → "Try a sample wedding"
 ```

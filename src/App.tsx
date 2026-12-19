@@ -6,6 +6,7 @@ import { CloudBadge, Modal } from './components/common';
 import { Icon } from './components/Icon';
 import { isStale } from '../shared/plan';
 import { WelcomeStep } from './steps/WelcomeStep';
+import { scrollToSection } from './landing/motion';
 import { GuestsStep } from './steps/GuestsStep';
 import { VenueStep } from './steps/VenueStep';
 import { RulesStep } from './steps/RulesStep';
@@ -118,7 +119,7 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
   return (
     <div className="app">
       <a href="#main" className="skip">Skip to content</a>
-      <header className="topbar">
+      <header className={`topbar${P.event ? '' : ' landing-top'}`}>
         <button type="button" className="brand" onClick={() => P.close()} aria-label="Shaadi Seating Solver — all weddings">
           <Icon name="diya" size={22} /> <span className="brand-text">Shaadi Seating</span>
         </button>
@@ -129,6 +130,13 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
             {P.published && <span className="tag-live" title="Version guests can see">Live v{P.published.versionNo}</span>}
             {P.saving && <span className="saving" aria-live="polite">Saving…</span>}
           </div>
+        )}
+        {!P.event && (
+          <nav className="lp-nav" aria-label="Page sections">
+            <button type="button" onClick={() => scrollToSection('features')}>Features</button>
+            <button type="button" onClick={() => scrollToSection('impact')}>Impact</button>
+            {P.events.length > 0 && <button type="button" onClick={() => scrollToSection('your-weddings')}>Your weddings</button>}
+          </nav>
         )}
         <div className="top-right">
           <CloudBadge />
@@ -149,7 +157,7 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
       </header>
 
       {!P.event ? (
-        <main id="main" className="page narrow">
+        <main id="main" className="landing-main">
           <WelcomeStep P={P} user={props.user} onStart={() => setStep('guests')} onSignIn={props.onSignIn} />
         </main>
       ) : (
