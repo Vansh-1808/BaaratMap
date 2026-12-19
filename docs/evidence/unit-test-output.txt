@@ -16,7 +16,7 @@ stats {
   familiesTotal: 75,
   eldersWarm: 39,
   eldersTotal: 43,
-  ms: 603
+  ms: 580
 } score 2438
 issues: [soft] Kapoor (Groom family) family (16) is larger than one table — seated across Table 1, Table 4, Table 10, Table 9, Table 16.
   [soft] Iyer (Bride family) family (12) is larger than one table — seated across Table 33, Table 37, Table 39.
@@ -40,7 +40,7 @@ PASS  Vinod Hegde 3 (wheelchair) at accessible Table 12
 PASS  Anil Rao (wheelchair) at accessible Table 37
 PASS  no table over capacity
 cancelling Kulkarni (Pune)
-re-solve: moved 0, ms 794, hard 0
+re-solve: moved 0, ms 797, hard 0
 PASS  re-solve has no hard violations
 PASS  re-solve moves only a few people
 PASS  late family seated together-ish
@@ -53,38 +53,38 @@ All checks passed
 
  RUN  v2.1.9 /home/claude/shaadi-seating-solver
 
- ✓ tests/b-core.test.ts (35 tests) 18825ms
-   ✓ B02 solver tiers, locks, caregivers > pinned guest never moves, even in a repair 1642ms
-   ✓ B02 solver tiers, locks, caregivers > caregiver pairing (hard together) is enforced 730ms
-   ✓ B02 solver tiers, locks, caregivers > same seed → same plan; safety holds across 8 seeds 6004ms
-   ✓ B02 solver tiers, locks, caregivers > large families stay compact (split across few tables) 774ms
-   ✓ B03 emergency repair > T10 late family of 5 after a cancellation: ≥95% retained 981ms
-   ✓ B03 emergency repair > T11 late couple without cancellation: few moves, couple together 786ms
-   ✓ B03 emergency repair > T09 occupied accessible table loses access: repair beats fresh solve 1544ms
-   ✓ B03 emergency repair > T08 heater failure + T14 simultaneous late family: valid repair, affected tables listed 1002ms
-   ✓ B03 emergency repair > T13 table removed: its guests are relocated or reported, never lost silently 1285ms
-   ✓ B03 emergency repair > T12 20 cancellations: nonattendees removed, others stable 694ms
-   ✓ B03 emergency repair > no-op repair moves nobody 774ms
-   ✓ B03 emergency repair > infeasible repair (all access blocked) is reported, not hidden 852ms
-   ✓ B04 conflict cards > enough seats but no verified access → access card with verify fix that simulates to a verified plan 1067ms
-   ✓ B04 conflict cards > cold-zone shortage for mandatory warmth → card with heater fix 508ms
+ ✓ tests/b-core.test.ts (35 tests) 18541ms
+   ✓ B02 solver tiers, locks, caregivers > pinned guest never moves, even in a repair 1676ms
+   ✓ B02 solver tiers, locks, caregivers > caregiver pairing (hard together) is enforced 737ms
+   ✓ B02 solver tiers, locks, caregivers > same seed → same plan; safety holds across 8 seeds 5892ms
+   ✓ B02 solver tiers, locks, caregivers > large families stay compact (split across few tables) 760ms
+   ✓ B03 emergency repair > T10 late family of 5 after a cancellation: ≥95% retained 970ms
+   ✓ B03 emergency repair > T11 late couple without cancellation: few moves, couple together 772ms
+   ✓ B03 emergency repair > T09 occupied accessible table loses access: repair beats fresh solve 1509ms
+   ✓ B03 emergency repair > T08 heater failure + T14 simultaneous late family: valid repair, affected tables listed 953ms
+   ✓ B03 emergency repair > T13 table removed: its guests are relocated or reported, never lost silently 1211ms
+   ✓ B03 emergency repair > T12 20 cancellations: nonattendees removed, others stable 689ms
+   ✓ B03 emergency repair > no-op repair moves nobody 779ms
+   ✓ B03 emergency repair > infeasible repair (all access blocked) is reported, not hidden 849ms
+   ✓ B04 conflict cards > enough seats but no verified access → access card with verify fix that simulates to a verified plan 1052ms
+   ✓ B04 conflict cards > cold-zone shortage for mandatory warmth → card with heater fix 515ms
 stdout | tests/a06-ops.test.ts > DynamoDB item size budget > the 428-guest event and a plan version fit under the 380 KB budget
 item sizes: event 59524 B, version 73112 B
 
- ✓ tests/a06-ops.test.ts (12 tests) 1119ms
-   ✓ A05 revisions and publication (server-side) > publish → new version supersedes; rollback creates a new version, history intact 398ms
-   ✓ T25/T26 guest lookup > valid token sees their table; wrong/malformed/revoked denied; draft changes do not leak; republish updates 575ms
- ✓ tests/a03-validator.test.ts (20 tests) 3631ms
-   ✓ validateAssignment (independent of the optimizer) > T01: the solver result for the original sample validates independently 574ms
-   ✓ validateAssignment (independent of the optimizer) > tampered client result: a forged "valid" plan is rejected 790ms
-   ✓ A04 diagnosis and metrics (audit cases) > T04: no accessible tables → explicit accessibility cause, not a generic shortage 467ms
-   ✓ A04 diagnosis and metrics (audit cases) > unverified accessible tables are reported as a venue verification issue 448ms
-   ✓ A04 diagnosis and metrics (audit cases) > T07: all tables cold → elders counted in draughty, zero hard problems, metrics exact 740ms
-   ✓ A04 diagnosis and metrics (audit cases) > T06: insufficient seats are quantified 572ms
+ ✓ tests/a06-ops.test.ts (12 tests) 1112ms
+   ✓ A05 revisions and publication (server-side) > publish → new version supersedes; rollback creates a new version, history intact 394ms
+   ✓ T25/T26 guest lookup > valid token sees their table; wrong/malformed/revoked denied; draft changes do not leak; republish updates 574ms
+ ✓ tests/a03-validator.test.ts (20 tests) 3633ms
+   ✓ validateAssignment (independent of the optimizer) > T01: the solver result for the original sample validates independently 607ms
+   ✓ validateAssignment (independent of the optimizer) > tampered client result: a forged "valid" plan is rejected 782ms
+   ✓ A04 diagnosis and metrics (audit cases) > T04: no accessible tables → explicit accessibility cause, not a generic shortage 454ms
+   ✓ A04 diagnosis and metrics (audit cases) > unverified accessible tables are reported as a venue verification issue 428ms
+   ✓ A04 diagnosis and metrics (audit cases) > T07: all tables cold → elders counted in draughty, zero hard problems, metrics exact 763ms
+   ✓ A04 diagnosis and metrics (audit cases) > T06: insufficient seats are quantified 564ms
  ✓ tests/a02-contracts.test.ts (16 tests) 98ms
 
  Test Files  4 passed (4)
       Tests  83 passed (83)
-   Start at  17:59:20
-   Duration  26.41s (transform 308ms, setup 0ms, collect 2.07s, tests 23.67s, environment 1ms, prepare 191ms)
+   Start at  18:09:41
+   Duration  26.03s (transform 289ms, setup 0ms, collect 2.07s, tests 23.38s, environment 1ms, prepare 159ms)
 

@@ -17,3 +17,11 @@ Checks:
 - Bedrock IAM: inference-profile/us.amazon.nova-lite-v1:0 + foundation-model/amazon.nova-lite-v1:0, action bedrock:InvokeModel only
 - Cognito UserPool and AppSync ApiKey resources present
 NOTE: synth proves the infrastructure definition is valid. It is NOT a deployment; nothing was provisioned in AWS.
+
+# Re-synth after the Node.js 26 switch (2026-12-19)
+Result: synthesized without errors.
+Lambda runtimes in the synthesized templates:
+- nodejs26.x: solveseating, parseRules, planOps, guestLookup (the app's four functions; override in amplify/backend.ts)
+- nodejs24.x: CustomS3AutoDeleteObjects provider, Amplify TableManager onEvent/isComplete (CDK/Amplify-managed helpers)
+- python3.13: CDK BucketDeployment helper (CDK-managed)
+NOTE: still a synth only; nothing was provisioned in AWS.

@@ -232,3 +232,12 @@ Scope: only the landing page (`src/steps/WelcomeStep.tsx`) and new landing-only 
 - **Impact section:** two grids of the 428 sample guests that light up the moved guests (400 vs 3), animated counters, and a Replay button.
 - **Navigation:** a light sticky nav (Features, Impact, Your weddings) using buttons rather than `#` links, so the hash-routed guest invites are unaffected. The backend status badge stays small, and its details open only on click (they now close on an outside click or Escape). Saved weddings, sign-in and privacy controls are kept.
 - **Bug found and fixed during the work:** the dot-picking generator overflowed JavaScript's safe integer range and looped forever, freezing the page. It was replaced with a 32-bit-safe shuffle.
+
+---
+
+## Node.js 26 (branch `ui/landing`)
+- **Problem:** the Node version was inconsistent. `.nvmrc` said 22, while `package.json` `engines`, `amplify.yml` (backend phase only) and the four Lambda functions targeted 24. The frontend build phase set no version at all.
+- **Fix:** Node.js 26 everywhere: `.nvmrc` = 26, `engines` = `>=26 <27`, `@types/node` ^26.6.12, and `nvm install 26 && nvm use 26` in **both** the backend and frontend phases of `amplify.yml`.
+- **Lambda:** `defineFunction` in @aws-amplify/backend-function 1.19 (the latest) accepts runtime 18–24 only, so the functions keep `runtime: 24` and `amplify/backend.ts` overrides the CloudFormation runtime to `nodejs26.x`. The synth confirms all four app functions use `nodejs26.x` (`docs/evidence/cdk-synth.txt`).
+- **Verified:** typecheck, legacy suite, 83/83 Vitest, 13/13 Playwright, build and CDK synth all pass. They ran on this workspace's Node 22.23.5, because a Node 26 binary could not be installed here. The first real Node 26 run will be the Amplify build.
+- **Not changed:** `npm ci` still reports the lockfile out of sync inside the Amplify CLI dependency tree; `amplify.yml` keeps using `npm install`.
