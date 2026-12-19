@@ -10,7 +10,7 @@ const id = z.string().trim().min(1, 'id is required').max(64, 'id too long').reg
 const name = z.string().trim().min(1, 'name is required').max(LIMITS.maxNameLength, `name longer than ${LIMITS.maxNameLength} characters`);
 const zone = z.enum(['warm', 'normal', 'draughty']);
 const priority = z.enum(['hard', 'soft']).optional();
-const finite = z.number().finite();
+const finite = z.number();
 
 export const GuestSchema = z
   .object({
