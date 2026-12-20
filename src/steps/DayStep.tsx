@@ -3,6 +3,7 @@ import type { Planner } from '../lib/usePlanner';
 import { applyIncident, describeIncident, type Incident } from '../../shared/incidents';
 import type { RepairOption, RepairPlan } from '../../shared/repair';
 import { isVerifiedAccessible } from '../../shared/venue';
+import { isChairMode, rowLabel, seatLabel, seatsOf, walkways } from '../../shared/chairs';
 import type { PlanVersion } from '../../shared/plan';
 import type { SolveInput } from '../../shared/types';
 import { Empty, GuestPicker, StatusPill } from '../components/common';
@@ -26,6 +27,11 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
   const ev = P.event!;
   const pub = P.published;
   const input = ev.input;
+  const chairMode = isChairMode(input);
+  const seats = seatsOf(input);
+  const layout = input.seating?.chairs;
+  const noun = chairMode ? 'chair' : 'table';
+  const kinds = chairMode ? KINDS.map((x) => (x.k === 'table' ? { ...x, title: 'Row closed' } : x.k === 'heater' ? { ...x, sub: 'Nearby chairs get colder' } : x)) : KINDS;
   const [kind, setKind] = useState<Kind | null>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [plan, setPlan] = useState<(RepairPlan & { ms: number; input: SolveInput }) | null>(null);
@@ -73,7 +79,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
 
   const chosen = plan?.options.find((o) => o.key === choice);
   const name = (id: string) => byId.get(id)?.name ?? plan?.input.guests.find((g) => g.id === id)?.name ?? id;
-  const tname = (id: string) => input.tables.find((t) => t.id === id)?.name ?? id;
+  const tname = (id: string) => seatLabel(id, input.tables);
   const moved = (o: RepairOption) => o.changes.relocated.length + o.changes.newlyUnseated.length;
   const retention = (o: RepairOption) => {
     const r = o.result.report.metrics.stability?.retentionRate;
@@ -109,7 +115,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
       <div className="card incident-card">
         <h2 className="card-title">What happened?</h2>
         <div className="incident-picker" role="group" aria-label="Choose what happened">
-          {KINDS.map((x) => (
+          {kinds.map((x) => (
             <button key={x.k} type="button" className={`incident-opt ${kind === x.k ? 'on' : ''}`} aria-pressed={kind === x.k} aria-expanded={kind === x.k} onClick={() => setKind(kind === x.k ? null : x.k)}>
               <span className="incident-icon"><Icon name={x.icon} size={20} /></span>
               <span className="incident-title">{x.title}</span>
@@ -130,8 +136,8 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
                 setLate({ family: '', names: '' });
               } else if (kind === 'cancel' && pick.family) add({ kind: 'cancelFamily', family: pick.family });
               else if (kind === 'heater' && pick.heater) add({ kind: 'heaterOff', heaterId: pick.heater });
-              else if (kind === 'aisle' && pick.aisle) add({ kind: 'aisleBlocked', tableId: pick.aisle });
-              else if (kind === 'table' && pick.table) add({ kind: 'tableClosed', tableId: pick.table });
+              else if (kind === 'aisle' && pick.aisle) add(chairMode ? { kind: 'walkwayBlocked', walkway: +pick.aisle } : { kind: 'aisleBlocked', tableId: pick.aisle });
+              else if (kind === 'table' && pick.table) add(chairMode ? { kind: 'rowClosed', row: +pick.table } : { kind: 'tableClosed', tableId: pick.table });
               else if (kind === 'wheel' && pick.wheel) add({ kind: 'newWheelchair', guestId: pick.wheel });
             }}
           >
@@ -159,7 +165,25 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
                 </select>
               </label>
             )}
-            {kind === 'aisle' && (
+            {chairMode && kind === 'aisle' && (
+              <label>
+                Blocked aisle
+                <select aria-label="Aisle that is blocked" value={pick.aisle} onChange={(e) => setPick({ ...pick, aisle: e.target.value })}>
+                  <option value="">Choose aisle…</option>
+                  {walkways(layout!).map((w) => <option key={w.index} value={w.index}>{w.label} · {w.spaces.filter((s) => layout!.verified.includes(s)).length} wheelchair spaces</option>)}
+                </select>
+              </label>
+            )}
+            {chairMode && kind === 'table' && (
+              <label>
+                Row
+                <select aria-label="Row that is closed" value={pick.table} onChange={(e) => setPick({ ...pick, table: e.target.value })}>
+                  <option value="">Choose row…</option>
+                  {Array.from({ length: layout!.rows }, (_, r) => <option key={r} value={r}>Row {rowLabel(r)}</option>)}
+                </select>
+              </label>
+            )}
+            {!chairMode && kind === 'aisle' && (
               <label>
                 Table with the blocked route
                 <select aria-label="Table whose accessible route is blocked" value={pick.aisle} onChange={(e) => setPick({ ...pick, aisle: e.target.value })}>
@@ -168,7 +192,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
                 </select>
               </label>
             )}
-            {kind === 'table' && (
+            {!chairMode && kind === 'table' && (
               <label>
                 Table
                 <select aria-label="Table that is closed" value={pick.table} onChange={(e) => setPick({ ...pick, table: e.target.value })}>
@@ -234,7 +258,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
 
           <div className="impact" aria-label="Impact of the chosen repair">
             <div className="impact-main">
-              <span className="impact-label">Kept their table</span>
+              <span className="impact-label">Kept their {noun}</span>
               <span className="impact-value">{retention(chosen)}</span>
             </div>
             <div className="impact-bars">
@@ -268,7 +292,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
                 <span className="option-stats">
                   <span><b>{moved(o)}</b> moved</span>
                   <span><b>{o.changes.newlySeated.length}</b> newly seated</span>
-                  <span><b>{retention(o)}</b> kept table</span>
+                  <span><b>{retention(o)}</b> kept {noun}</span>
                   <span><b>{o.result.report.metrics.elders.warm}/{o.result.report.metrics.elders.total}</b> elders warm</span>
                 </span>
               </label>
@@ -288,15 +312,15 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
           <div className="before-after">
             <figure>
               <figcaption>Before · live version {pub.versionNo}</figcaption>
-              <FloorPlan tables={input.tables} venue={input.venue} mode="view" occupancy={occupancyOf(pub, input.guests, input.settings.wheelchairSeats, input.tables)} highlight={new Set(chosen.changes.affectedTables)} highlightLabel="changes in this repair" ariaLabel="Live plan before the repair; tables that change are ringed" showRadius={false} />
+              <FloorPlan tables={seats} venue={input.venue} mode="view" occupancy={occupancyOf(pub, input.guests, input.settings.wheelchairSeats, seats)} highlight={new Set(chosen.changes.affectedTables)} highlightLabel="changes in this repair" ariaLabel="Live plan before the repair; tables that change are ringed" showRadius={false} />
             </figure>
             <figure>
               <figcaption>After · {chosen.label.toLowerCase()}</figcaption>
               <FloorPlan
-                tables={plan.input.tables}
+                tables={seatsOf(plan.input)}
                 venue={plan.input.venue}
                 mode="view"
-                occupancy={occupancyOf({ assignment: chosen.result.assignment } as PlanVersion, plan.input.guests, input.settings.wheelchairSeats, plan.input.tables)}
+                occupancy={occupancyOf({ assignment: chosen.result.assignment } as PlanVersion, plan.input.guests, input.settings.wheelchairSeats, seatsOf(plan.input))}
                 highlight={new Set(chosen.changes.affectedTables)}
                 highlightLabel="changed in this repair"
                 ariaLabel="Plan after repair; changed tables are ringed"
@@ -304,7 +328,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
               />
             </figure>
           </div>
-          <p className="small muted">Ringed tables change — {chosen.changes.affectedTables.length} of {input.tables.length}. {chosen.changes.unchanged} guests keep their seat.</p>
+          <p className="small muted">Ringed {noun}s change — {chosen.changes.affectedTables.length} of {seats.length}. {chosen.changes.unchanged} guests keep their seat.</p>
 
           <Section title="Staff change list" count={chosen.changes.relocated.length + chosen.changes.newlySeated.length + chosen.changes.newlyUnseated.length}>
             <div className="staff-list" id="staff-list">

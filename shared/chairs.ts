@@ -225,9 +225,9 @@ export function stageFor(l: ChairLayout, width: number): Venue['stage'] {
 /** A floor plan around a chair block: stage in front, gate at the back, heaters along both sides and the aisles. */
 export function generateChairVenue(l: ChairLayout, opts: { heaters?: number; openAir?: boolean } = {}): Venue {
   const { width, height } = chairBlockSize(l);
-  const want = opts.heaters ?? Math.max(2, Math.min(12, Math.round((l.rows * l.perRow) / 90)));
   const perLine = width > 900 ? 3 : 2;
-  const lines = Math.ceil(want / perLine);
+  const lines = Math.max(1, Math.round((opts.heaters ?? Math.max(2, Math.min(12, (l.rows * l.perRow) / 90))) / perLine));
+  const want = lines * perLine;
   const features: Venue['features'] = [{ id: 'gate', type: 'entrance', x: width / 2, y: height, radius: 520, active: true, label: 'Main gate' }];
   for (let k = 0; k < want; k++) {
     const line = Math.floor(k / perLine);

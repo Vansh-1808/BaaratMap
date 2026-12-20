@@ -3,6 +3,8 @@ import type { Planner } from '../lib/usePlanner';
 import type { Guest, SolveResult } from '../../shared/types';
 import { isStale, type PlanVersion } from '../../shared/plan';
 import { seatUnitsOf } from '../../shared/units';
+import { chairExists, footprint, isChairId, isChairMode, parseChair, seatLabel, seatsOf, type Chair } from '../../shared/chairs';
+import { capacityReport } from '../../shared/capacity';
 import { validateAssignment } from '../../shared/validate';
 import { applyFix, buildConflictCards, type ConflictCard, type Fix, type FixSimulation } from '../../shared/conflicts';
 import { FloorPlan, ZoneLegend, type TableBadge } from '../components/FloorPlan';
@@ -15,7 +17,7 @@ import { runSimulateFix } from '../lib/solverClient';
 export const asResult = (v: PlanVersion): SolveResult =>
   ({ status: v.status, assignment: v.assignment, unseated: v.report.unseated.map((u) => u.guestId), report: v.report, moved: [], score: 0 }) as unknown as SolveResult;
 
-export function occupancyOf(v: PlanVersion | undefined, guests: Guest[], wheelchairSeats: number, tables: { id: string; capacity: number }[]) {
+export function occupancyOf(v: Pick<PlanVersion, 'assignment'> | undefined, guests: Guest[], wheelchairSeats: number, tables: { id: string; capacity: number }[]) {
   const m = new Map<string, TableBadge>();
   for (const t of tables) m.set(t.id, { used: 0, cap: t.capacity });
   if (!v) return m;
@@ -23,18 +25,37 @@ export function occupancyOf(v: PlanVersion | undefined, guests: Guest[], wheelch
   for (const [gid, tid] of Object.entries(v.assignment)) {
     const g = byId.get(gid);
     const b = m.get(tid);
-    if (g && b) b.used += seatUnitsOf(g, { wheelchairSeats });
+    if (!g || !b) continue;
+    const units = seatUnitsOf(g, { wheelchairSeats });
+    if (!isChairId(tid)) {
+      b.used += units;
+      continue;
+    }
+    b.used = 1;
+    b.label = g.name;
+    if (units === 1) continue;
+    // a wheelchair user also needs the clear chairs beside the space
+    const i = chairIndex(tables as Chair[]).get(tid)!;
+    const c = (tables as Chair[])[i];
+    const f = footprint(c, units);
+    for (let k = f?.from ?? c.col; k <= (f?.to ?? c.col); k++) {
+      const x = m.get(tables[i + k - c.col].id);
+      if (x && k !== c.col) (x.used = 1), (x.label = `Clear space for ${g.name}`);
+    }
   }
   return m;
 }
 
-export function KeyMetrics({ m }: { m: Metrics }) {
+const chairIndex = (chairs: Chair[]) => new Map(chairs.map((c, i) => [c.id, i]));
+
+export function KeyMetrics({ m, chair }: { m: Metrics; chair?: boolean }) {
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '');
   const tiles = [
     { k: 'Seated', v: `${m.assigned}/${m.attending}`, sub: m.unseated ? `${m.unseated} still need a seat` : 'everyone has a seat', tone: m.unseated ? 'bad' : 'ok', icon: 'users' as const },
-    { k: 'Wheelchair access', v: m.wheelchair.total ? `${m.wheelchair.compliant}/${m.wheelchair.total}` : 'N/A', sub: m.wheelchair.total ? 'at verified accessible tables' : 'no wheelchair users', tone: !m.wheelchair.total ? '' : m.wheelchair.compliant < m.wheelchair.total ? 'bad' : 'ok', icon: 'wheelchair' as const },
+    { k: 'Wheelchair access', v: m.wheelchair.total ? `${m.wheelchair.compliant}/${m.wheelchair.total}` : 'N/A', sub: m.wheelchair.total ? chair ? 'in verified spaces' : 'at verified accessible tables' : 'no wheelchair users', tone: !m.wheelchair.total ? '' : m.wheelchair.compliant < m.wheelchair.total ? 'bad' : 'ok', icon: 'wheelchair' as const },
     { k: 'Elders in warm seats', v: m.elders.total ? `${m.elders.warm}/${m.elders.total}` : 'N/A', sub: m.elders.total ? `${pct(m.elders.warm, m.elders.total)} warm · ${m.elders.draughty} draughty` : '', tone: m.elders.draughty ? 'warn' : '', icon: 'flame' as const },
-    { k: 'Families together', v: m.families.total ? `${m.families.together}/${m.families.total}` : 'N/A', sub: m.families.unavoidableSplit ? `${m.families.unavoidableSplit} too big for one table` : 'all at one table', tone: '', icon: 'users' as const },
+    { k: 'Families together', v: m.families.total ? `${m.families.together}/${m.families.total}` : 'N/A', sub: m.families.unavoidableSplit ? `${m.families.unavoidableSplit} too big for one table` 
+        : chair ? 'in touching chairs' : 'all at one table', tone: '', icon: 'users' as const },
   ];
   return (
     <dl className="key-metrics">
@@ -51,15 +72,18 @@ export function KeyMetrics({ m }: { m: Metrics }) {
   );
 }
 
-export function SeatingStep({ P, next, back, useCloud }: { P: Planner; next: () => void; back: () => void; useCloud: boolean }) {
+export function SeatingStep({ P, next, back, useCloud, openVenue }: { P: Planner; next: () => void; back: () => void; useCloud: boolean; openVenue: () => void }) {
   const input = P.event!.input;
+  const chairMode = isChairMode(input);
+  const seats = seatsOf(input);
   const v = P.latest;
   const stale = isStale(P.event!, v);
   const [sel, setSel] = useState<string | null>(null);
   const [find, setFind] = useState('');
   const [fixFor, setFixFor] = useState<{ card: ConflictCard; fix: Fix } | null>(null);
   const byId = useMemo(() => new Map(input.guests.map((g) => [g.id, g])), [input.guests]);
-  const occ = useMemo(() => occupancyOf(v, input.guests, input.settings.wheelchairSeats, input.tables), [v, input]);
+  const occ = useMemo(() => occupancyOf(v, input.guests, input.settings.wheelchairSeats, seats), [v, input, seats]);
+  const short = useMemo(() => capacityReport(input).blockers, [input]);
   const cards = useMemo(() => (v && !stale ? buildConflictCards(input, asResult(v)) : []), [v, stale, input]);
   const blockers = cards.filter((c) => c.severity === 'blocker');
   const warnings = cards.filter((c) => c.severity === 'warning');
@@ -100,11 +124,18 @@ export function SeatingStep({ P, next, back, useCloud }: { P: Planner; next: () 
         }
       />
 
+      {short.length > 0 && (!v || stale) && (
+        <div className="callout warn" role="status">
+          <b>Some guests will not get a seat.</b>
+          <ul>{short.map((b, k) => <li key={k}>{b}</li>)}</ul>
+          <p className="small">You can still generate a plan, but it cannot be published until this is fixed. <button type="button" className="ghost small" onClick={openVenue}>See suggestions in Venue</button></p>
+        </div>
+      )}
       {!v ? (
         <Empty>
           <Icon name="seating" size={28} />
           <h2>No plan yet</h2>
-          <p>We'll seat {input.guests.filter((g) => g.rsvp !== 'no').length} guests across {input.tables.filter((t) => t.active !== false).length} tables, keeping everyone safe and comfortable. It takes about a second.</p>
+          <p>We'll seat {input.guests.filter((g) => g.rsvp !== 'no').length} guests across {seats.filter((t) => t.active !== false).length} {chairMode ? 'chairs' : 'tables'}, keeping everyone safe and comfortable. It takes about a second.</p>
           <button type="button" className="primary" disabled={!!P.busy || !input.guests.length} onClick={solve}>
             <Icon name="sparkle" /> Generate seating plan
           </button>
@@ -139,7 +170,7 @@ export function SeatingStep({ P, next, back, useCloud }: { P: Planner; next: () 
             </div>
           </div>
 
-          <KeyMetrics m={v.report.metrics} />
+          <KeyMetrics m={v.report.metrics} chair={isChairMode(v.input)} />
 
           {blockers.length > 0 && (
             <Section title="Must fix" count={blockers.length} tone="bad">
@@ -167,11 +198,11 @@ export function SeatingStep({ P, next, back, useCloud }: { P: Planner; next: () 
                 <span className="sr-only">Find a guest on the map</span>
                 <input type="search" placeholder="Find a guest or family" value={find} onChange={(e) => setFind(e.target.value)} />
               </label>
-              {find && <span className="small muted" aria-live="polite">{found.size} table{found.size === 1 ? '' : 's'}</span>}
-              <span className="small muted hide-sm">Select a table to see who sits there</span>
+              {find && <span className="small muted" aria-live="polite">{found.size} {chairMode ? 'chair' : 'table'}{found.size === 1 ? '' : 's'}</span>}
+              <span className="small muted hide-sm">{chairMode ? 'Select a chair to see who sits in its row' : 'Select a table to see who sits there'}</span>
             </div>
-            <FloorPlan tables={input.tables} venue={input.venue} mode="view" selected={sel} onSelect={setSel} occupancy={occ} highlight={found} highlightLabel="matches your search" ariaLabel="Seating plan map" />
-            <ZoneLegend />
+            <FloorPlan tables={seats} venue={input.venue} mode="view" selected={sel} onSelect={setSel} occupancy={occ} highlight={found} highlightLabel="matches your search" ariaLabel="Seating plan map" />
+            <ZoneLegend chairs={chairMode} />
           </div>
 
           <Section title="Details & notes" defaultOpen={false}>
@@ -300,7 +331,9 @@ function FixPreview({ P, v, card, fix, onClose }: { P: Planner; v: PlanVersion; 
 
 function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVersion; tableId: string | null; stale: boolean; onClose: () => void }) {
   const input = P.event!.input;
-  const t = input.tables.find((x) => x.id === tableId);
+  const chairMode = isChairMode(input);
+  const seats = seatsOf(input);
+  const t = seats.find((x) => x.id === tableId);
   const byId = new Map(input.guests.map((g) => [g.id, g]));
   const [moveTo, setMoveTo] = useState<Record<string, string>>({});
   const [openMove, setOpenMove] = useState<string | null>(null);
@@ -314,20 +347,23 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
   }, [tableId, onClose]);
   if (!t) return null;
   const seated = Object.entries(v.assignment)
-    .filter(([, tid]) => tid === t.id)
+    .filter(([, tid]) => (chairMode ? isChairId(tid) && parseChair(tid)?.row === t.row : tid === t.id))
     .map(([gid]) => byId.get(gid))
     .filter((g): g is Guest => !!g)
-    .sort((a, b) => a.family.localeCompare(b.family));
+    .sort((a, b) => (chairMode ? parseChair(v.assignment[a.id])!.col - parseChair(v.assignment[b.id])!.col : a.family.localeCompare(b.family)));
   const pinned = new Set(input.constraints.filter((c) => c.type === 'pin').map((c) => (c as { guest: string }).guest));
-  const occ = occupancyOf(v, input.guests, input.settings.wheelchairSeats, input.tables);
+  const occ = occupancyOf(v, input.guests, input.settings.wheelchairSeats, seats);
   const free = (id: string) => {
     const o = occ.get(id);
     return o ? o.cap - o.used : 0;
   };
-  const choices = input.tables.filter((x) => x.id !== t.id && x.active !== false).sort((a, b) => Math.sign(free(b.id)) - Math.sign(free(a.id)) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const choices = chairMode ? [] : input.tables.filter((x) => x.id !== t.id && x.active !== false).sort((a, b) => Math.sign(free(b.id)) - Math.sign(free(a.id)) || a.id.localeCompare(b.id, undefined, { numeric: true }));
 
   async function move(g: Guest, to: string) {
     const candidate = { ...v.assignment, [g.id]: to };
+    // a chair holds one person, so moving into a taken chair swaps the two guests
+    const other = chairMode ? Object.keys(v.assignment).find((x) => v.assignment[x] === to && x !== g.id) : undefined;
+    if (other) candidate[other] = v.assignment[g.id];
     const r = validateAssignment(input, candidate);
     if (!r.valid) {
       setProblem({ gid: g.id, reasons: r.hard.map((h) => h.message) });
@@ -335,9 +371,9 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
     }
     setProblem(null);
     await P.withBusy('Saving manual move', async () => {
-      const nv = await P.saveVersionFrom(candidate, 'manual', { engine: 'manual', basedOnVersionId: v.id, note: `Moved ${g.name} to ${input.tables.find((x) => x.id === to)?.name}`, previous: v.assignment });
+      const nv = await P.saveVersionFrom(candidate, 'manual', { engine: 'manual', basedOnVersionId: v.id, note: other ? `Swapped ${g.name} and ${byId.get(other)?.name}` : `Moved ${g.name} to ${seatLabel(to, input.tables)}`, previous: v.assignment });
       const lost = r.soft.length - v.report.soft.length;
-      P.toast('success', `Moved ${g.name}. Draft version ${nv.versionNo}${lost > 0 ? ` — ${lost} more preference(s) unmet` : ''}.`);
+      P.toast('success', `${other ? `Swapped ${g.name} and ${byId.get(other)?.name}` : `Moved ${g.name}`}. Draft version ${nv.versionNo}${lost > 0 ? ` — ${lost} more preference(s) unmet` : ''}.`);
     });
   }
 
@@ -345,17 +381,17 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
     <aside className="drawer" role="dialog" aria-modal="false" aria-labelledby="drawer-title" ref={ref} tabIndex={-1}>
       <header className="drawer-head">
         <div>
-          <h2 id="drawer-title">{t.name}</h2>
-          <p className="small muted">{seated.length} guests · {t.capacity} seats{t.accessible ? (t.accessVerified ? ' · wheelchair access verified' : ' · access not verified') : ''}{t.nearStage ? ' · near stage' : ''}</p>
+          <h2 id="drawer-title">{seatLabel(t.id, input.tables)}</h2>
+          {chairMode ? <p className="small muted">{occ.get(t.id)?.label ?? 'Nobody sits here'} · everyone in this row is listed below</p> : <p className="small muted">{seated.length} guests · {t.capacity} seats{t.accessible ? (t.accessVerified ? ' · wheelchair access verified' : ' · access not verified') : ''}{t.nearStage ? ' · near stage' : ''}</p>}
         </div>
         <button type="button" className="icon" onClick={onClose} aria-label="Close table details"><Icon name="x" /></button>
       </header>
       {stale && <p className="small warn-text">This plan is out of date — generate a new one before moving guests.</p>}
       <ul className="seat-list">
         {seated.map((g) => (
-          <li key={g.id}>
+          <li key={g.id} className={chairMode && v.assignment[g.id] === t.id ? 'current' : undefined}>
             <div className="seat-who">
-              <b>{g.name}</b> {pinned.has(g.id) && <span className="locked" title="Locked to this table"><Icon name="lock" size={14} label="locked" /></span>}
+              {chairMode && <span className="pill">{v.assignment[g.id].slice(2)}</span>} <b>{g.name}</b> {pinned.has(g.id) && <span className="locked" title={chairMode ? 'Locked to this chair' : 'Locked to this table'}><Icon name="lock" size={14} label="locked" /></span>}
               <div className="small muted">{g.family}{g.tags.length ? ` · ${g.tags.join(', ')}` : ''}</div>
             </div>
             <div className="seat-actions">
@@ -365,13 +401,15 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
               <button
                 type="button"
                 className="icon"
-                aria-label={pinned.has(g.id) ? `Unlock ${g.name}` : `Lock ${g.name} to ${t.name}`}
-                title={pinned.has(g.id) ? 'Unlock seat' : 'Lock seat at this table'}
+                aria-label={pinned.has(g.id) ? `Unlock ${g.name}` : `Lock ${g.name} to ${seatLabel(v.assignment[g.id], input.tables)}`}
+                title={pinned.has(g.id) ? 'Unlock seat' : chairMode ? 'Lock to this chair' : 'Lock seat at this table'}
                 onClick={() => {
+                  const here = v.assignment[g.id];
+                  const hereName = seatLabel(here, input.tables);
                   if (pinned.has(g.id)) {
                     if (confirm(`Unlock ${g.name}? Future plans may move them.`)) P.updateInput((i) => ({ ...i, constraints: i.constraints.filter((c) => !(c.type === 'pin' && c.guest === g.id)) }));
-                  } else if (confirm(`Lock ${g.name} to ${t.name}? Every future plan and repair must keep them here. (Re-generate to apply.)`)) {
-                    P.updateInput((i) => ({ ...i, constraints: [...i.constraints, { id: `pin_${g.id}_${Date.now().toString(36)}`, type: 'pin', guest: g.id, table: t.id, priority: 'hard', note: `Locked to ${t.name}` }] }));
+                  } else if (confirm(`Lock ${g.name} to ${hereName}? Every future plan and repair must keep them here. (Re-generate to apply.)`)) {
+                    P.updateInput((i) => ({ ...i, constraints: [...i.constraints, { id: `pin_${g.id}_${Date.now().toString(36)}`, type: 'pin', guest: g.id, table: here, priority: 'hard', note: `Locked to ${hereName}` }] }));
                   }
                 }}
               >
@@ -381,6 +419,9 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
             {openMove === g.id && (
               <div className="move-row">
                 <label className="sr-only" htmlFor={`mv-${g.id}`}>Move {g.name} to</label>
+                {chairMode ? (
+                  <input id={`mv-${g.id}`} value={moveTo[g.id] ?? ''} placeholder="Chair, e.g. C12" maxLength={5} autoComplete="off" onChange={(e) => setMoveTo({ ...moveTo, [g.id]: e.target.value.toUpperCase().replace(/\s/g, '') })} />
+                ) : (
                 <select id={`mv-${g.id}`} value={moveTo[g.id] ?? ''} onChange={(e) => setMoveTo({ ...moveTo, [g.id]: e.target.value })}>
                   <option value="">Choose a table…</option>
                   {choices.map((x) => (
@@ -389,7 +430,13 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
                     </option>
                   ))}
                 </select>
-                <button type="button" className="primary small" disabled={!moveTo[g.id] || !!P.busy} onClick={() => move(g, moveTo[g.id])}>Confirm move</button>
+                )}
+                {(() => {
+                  const to = chairMode ? `c:${moveTo[g.id] ?? ''}` : moveTo[g.id];
+                  const ok = chairMode ? chairExists(input.seating!.chairs!, to) && to !== v.assignment[g.id] : !!to;
+                  const there = chairMode && ok ? occ.get(to)?.label : undefined;
+                  return <button type="button" className="primary small" disabled={!ok || !!P.busy} onClick={() => move(g, to)}>{there && !there.startsWith('Clear space') ? `Swap with ${there}` : 'Confirm move'}</button>;
+                })()}
               </div>
             )}
             {problem?.gid === g.id && (
@@ -400,7 +447,7 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
             )}
           </li>
         ))}
-        {!seated.length && <li className="muted">Nobody seated here.</li>}
+        {!seated.length && <li className="muted">{chairMode ? 'Nobody sits in this row.' : 'Nobody seated here.'}</li>}
       </ul>
     </aside>
   );

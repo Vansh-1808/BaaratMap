@@ -2,11 +2,11 @@
  * Capacity check and layout advice for both modes. Pure counting: it never changes the venue.
  * The planner sees the numbers and decides whether to apply a suggestion.
  */
-import type { ChairLayout, SolveInput } from './types';
+import type { ChairLayout, SolveInput, Table } from './types';
 import { diagnose } from './diagnose';
 import { isChairMode, makeChairLayout, seatsOf, sectionsOf } from './chairs';
 import { isWheelchair, seatUnitsOf } from './units';
-import { isVerifiedAccessible, wheelchairSpacesOf } from './venue';
+import { CELL_H, CELL_W, generateHall, generateVenue, isVerifiedAccessible, MARGIN_X, STAGE_H, tableXY, wheelchairSpacesOf } from './venue';
 import { LIMITS } from './types';
 
 /** Suggested spare seats, for late guests and so that families fit without being split. */
@@ -90,4 +90,29 @@ export function capacityReport(input: SolveInput): CapacityReport {
     advice,
     recommended,
   };
+}
+
+/** Adds ordinary tables in new rows behind the last one. Existing tables do not move; the gate stays on the back wall. */
+export function addTables(input: SolveInput, count: number, seats: number): SolveInput {
+  const per = Math.max(1, ...input.tables.map((t) => t.col + 1));
+  const row0 = Math.max(-1, ...input.tables.map((t) => t.row)) + 1;
+  const y0 = Math.max(STAGE_H + 80 - CELL_H, ...input.tables.map((t) => tableXY(t).y)) + CELL_H;
+  const ids = new Set(input.tables.map((t) => t.id));
+  const tables: Table[] = [...input.tables];
+  for (let k = 0, n = input.tables.length + 1; k < count && tables.length < LIMITS.maxTables; k++, n++) {
+    while (ids.has(`T${n}`)) n++;
+    const [row, col] = [Math.floor(k / per), k % per];
+    tables.push({ id: `T${n}`, name: `Table ${n}`, capacity: seats, zone: 'normal', nearStage: false, accessible: false, accessVerified: false, wheelchairSpaces: 0, active: true, covered: true, row: row0 + row, col, x: MARGIN_X + col * CELL_W, y: y0 + row * CELL_H });
+  }
+  const v = input.venue;
+  const height = Math.max(v?.height ?? 0, Math.max(...tables.map((t) => tableXY(t).y)) + 150);
+  return { ...input, tables, venue: v && { ...v, height, features: v.features.map((f) => (f.y >= v.height - 1 ? { ...f, y: height } : f)) } };
+}
+
+/** Replace the tables with a generated hall. Accessible tables start unverified. */
+export function rebuildTables(input: SolveInput, r: CapacityReport['recommended']['tables']): SolveInput {
+  const tables = generateHall(r.count, r.seats, r.perRow, { verifiedAccess: false });
+  let have = tables.filter((t) => t.accessible).length;
+  for (const t of tables) if (have < r.accessible && !t.accessible) (t.accessible = true), (t.wheelchairSpaces = 2), have++;
+  return { ...input, tables, venue: generateVenue(tables, { heaters: Math.max(2, Math.round(r.count / 7)), openAir: input.venue?.openAir }) };
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Planner } from '../lib/usePlanner';
-import type { Constraint, Guest, Priority } from '../../shared/types';
+import type { ChairLayout, Constraint, Guest, Priority } from '../../shared/types';
+import { chairExists, seatLabel } from '../../shared/chairs';
 import { priorityOf } from '../../shared/types';
 import { draftStatus, draftToConstraints, draftsFromStructured, parseRuleDrafts, buildDraft, type DraftParse, type DraftType, type RuleDraft } from '../../shared/rules';
 import { pairKey } from '../../shared/units';
@@ -199,7 +200,7 @@ export function RulesStep({ P, next, back, useCloud }: { P: Planner; next: () =>
             );
           })}
 
-          <ManualRule guests={attending} tables={input.tables} onAdd={(cs) => P.updateInput((i) => ({ ...i, constraints: [...i.constraints, ...cs.filter((c) => !existing.has(pairKey(c)))] }))} />
+          <ManualRule guests={attending} chairs={input.seating?.mode === 'chair' ? input.seating.chairs : undefined} tables={input.tables} onAdd={(cs) => P.updateInput((i) => ({ ...i, constraints: [...i.constraints, ...cs.filter((c) => !existing.has(pairKey(c)))] }))} />
         </div>
 
         <aside className="card rules-side">
@@ -251,7 +252,7 @@ function describe(c: Constraint, byId: Map<string, Guest>) {
   if (c.type === 'together') return `🤝 ${n(c.a)} + ${n(c.b)} together`;
   if (c.type === 'warm') return `🔥 ${n(c.guest)} — warm seat`;
   if (c.type === 'nearStage') return `★ ${n(c.guest)} — near stage`;
-  return `📌 ${n(c.guest)} — locked to ${c.table}`;
+  return `📌 ${n(c.guest)} — locked to ${seatLabel(c.table, [])}`;
 }
 
 function PriorityToggle({ value, onChange, small, disabled }: { value: Priority; onChange: (p: Priority) => void; small?: boolean; disabled?: boolean }) {
@@ -266,11 +267,13 @@ function PriorityToggle({ value, onChange, small, disabled }: { value: Priority;
   );
 }
 
-function ManualRule({ guests, tables, onAdd }: { guests: Guest[]; tables: { id: string; name: string }[]; onAdd: (cs: Constraint[]) => void }) {
+function ManualRule({ guests, tables, chairs, onAdd }: { guests: Guest[]; chairs?: ChairLayout; tables: { id: string; name: string }[]; onAdd: (cs: Constraint[]) => void }) {
   const [type, setType] = useState<DraftType | 'pin'>('apart');
   const [a, setA] = useState<string | null>(null);
   const [b, setB] = useState<string | null>(null);
-  const [table, setTable] = useState(tables[0]?.id ?? '');
+  const [tableId, setTable] = useState(tables[0]?.id ?? '');
+  const [chairText, setChairText] = useState('');
+  const table = chairs ? (chairExists(chairs, `c:${chairText}`) ? `c:${chairText}` : '') : tableId;
   const [priority, setPriority] = useState<Priority>('hard');
   const pair = type === 'apart' || type === 'together';
   const ok = a && (!pair || (b && b !== a)) && (type !== 'pin' || table);
@@ -282,13 +285,19 @@ function ManualRule({ guests, tables, onAdd }: { guests: Guest[]; tables: { id: 
           Type
           <select value={type} onChange={(e) => setType(e.target.value as DraftType | 'pin')}>
             {(['apart', 'together', 'warm', 'nearStage', 'pin'] as const).map((t) => (
-              <option key={t} value={t}>{TYPE_LABEL[t]}{t === 'together' ? ' (e.g. caregiver)' : ''}</option>
+              <option key={t} value={t}>{t === 'pin' && chairs ? 'Locked to chair' : TYPE_LABEL[t]}{t === 'together' ? ' (e.g. caregiver)' : ''}</option>
             ))}
           </select>
         </label>
         <div><span className="small">Guest</span><GuestPicker guests={guests} value={a} onChange={setA} label="First guest" /></div>
         {pair && <div><span className="small">and</span><GuestPicker guests={guests} value={b} onChange={setB} label="Second guest" /></div>}
-        {type === 'pin' && (
+        {type === 'pin' && chairs && (
+          <label>
+            Chair
+            <input value={chairText} placeholder="e.g. C12" maxLength={5} onChange={(e) => setChairText(e.target.value.toUpperCase().replace(/\s/g, ''))} />
+          </label>
+        )}
+        {type === 'pin' && !chairs && (
           <label>
             Table
             <select value={table} onChange={(e) => setTable(e.target.value)}>
