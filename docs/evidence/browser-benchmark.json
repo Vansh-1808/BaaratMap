@@ -1,0 +1,127 @@
+{
+  "browser": "Chrome 159.0.8154.108",
+  "at": "2026-12-20T13:59:01.079Z",
+  "note": "One run each, times include Playwright overhead",
+  "results": [
+    {
+      "mode": "table",
+      "guests": 100,
+      "importMs": 47,
+      "searchMs": 16,
+      "solveAndShowMs": 125,
+      "solverMs": 43,
+      "seated": "100/100",
+      "mapDrawMs": 35,
+      "findGuestMs": 9,
+      "heapMb": 11
+    },
+    {
+      "mode": "chair",
+      "guests": 100,
+      "importMs": 35,
+      "searchMs": 12,
+      "solveAndShowMs": 118,
+      "solverMs": 53,
+      "seated": "100/100",
+      "mapDrawMs": 32,
+      "findGuestMs": 5,
+      "heapMb": 16
+    },
+    {
+      "mode": "table",
+      "guests": 500,
+      "importMs": 266,
+      "searchMs": 23,
+      "solveAndShowMs": 222,
+      "solverMs": 157,
+      "seated": "500/500",
+      "mapDrawMs": 35,
+      "findGuestMs": 8,
+      "heapMb": 13
+    },
+    {
+      "mode": "chair",
+      "guests": 500,
+      "importMs": 274,
+      "searchMs": 10,
+      "solveAndShowMs": 826,
+      "solverMs": 265,
+      "seated": "500/500",
+      "mapDrawMs": 59,
+      "findGuestMs": 10,
+      "heapMb": 14
+    },
+    {
+      "mode": "table",
+      "guests": 1000,
+      "importMs": 273,
+      "searchMs": 9,
+      "solveAndShowMs": 834,
+      "solverMs": 374,
+      "seated": "1000/1000",
+      "mapDrawMs": 61,
+      "findGuestMs": 8,
+      "heapMb": 19
+    },
+    {
+      "mode": "chair",
+      "guests": 1000,
+      "importMs": 271,
+      "searchMs": 8,
+      "solveAndShowMs": 830,
+      "solverMs": 480,
+      "seated": "1000/1000",
+      "mapDrawMs": 80,
+      "findGuestMs": 14,
+      "heapMb": 23
+    },
+    {
+      "mode": "table",
+      "guests": 1200,
+      "importMs": 273,
+      "searchMs": 10,
+      "solveAndShowMs": 849,
+      "solverMs": 553,
+      "seated": "1200/1200",
+      "mapDrawMs": 46,
+      "findGuestMs": 9,
+      "heapMb": 16
+    },
+    {
+      "mode": "chair",
+      "guests": 1200,
+      "importMs": 259,
+      "searchMs": 13,
+      "solveAndShowMs": 834,
+      "solverMs": 595,
+      "seated": "1200/1200",
+      "mapDrawMs": 83,
+      "findGuestMs": 13,
+      "heapMb": 28
+    },
+    {
+      "mode": "table",
+      "guests": 2000,
+      "importMs": 273,
+      "searchMs": 9,
+      "solveAndShowMs": 2351,
+      "solverMs": 1856,
+      "seated": "2000/2000",
+      "mapDrawMs": 73,
+      "findGuestMs": 10,
+      "heapMb": 24
+    },
+    {
+      "mode": "chair",
+      "guests": 2000,
+      "importMs": 269,
+      "searchMs": 9,
+      "solveAndShowMs": 1354,
+      "solverMs": 1100,
+      "seated": "2000/2000",
+      "mapDrawMs": 107,
+      "findGuestMs": 27,
+      "heapMb": 42
+    }
+  ]
+}

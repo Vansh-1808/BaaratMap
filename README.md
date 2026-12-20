@@ -2,7 +2,9 @@
 
 > Every guest deserves a seat that feels like it was chosen for them.
 
-Seating planner for large Indian winter weddings. It protects elderly guests from the cold, puts wheelchair users only at **verified** accessible tables, keeps families together and feuding relatives apart, and handles **wedding-day emergencies** without reshuffling hundreds of people. Guests scan a QR code and see their table.
+Seating planner for large Indian winter weddings. It protects elderly guests from the cold, puts wheelchair users only at **verified** accessible tables, keeps families together and feuding relatives apart, and handles **wedding-day emergencies** without reshuffling hundreds of people. Guests scan a QR code and see their table, or their row and chair.
+
+It plans both kinds of Indian wedding seating: **round tables** for the meal and **rows of chairs** facing the mandap for the ceremony.
 
 **Live site:** https://main.d1bmjl27zv34cs.amplifyapp.com/ (choose **Try a Sample Wedding**; no account needed)
 
@@ -25,25 +27,30 @@ Planners redo the chart by hand, and a fresh "auto-seat" reshuffles everyone, so
 
 ## What it does (6 guided steps)
 1. **Guests.** Import a CSV with a row-numbered preview, or edit in place. Common column titles ("Guest Name", "RSVP status") and semicolon files work; Excel workbooks are refused with instructions. Tags: elder, wheelchair, VIP, child.
-2. **Venue and winter comfort.** Drag tables, heaters and the entrance. Each table gets an explainable **comfort estimate** (0–100) from heater reach and entrance draught. Accessible tables count only after someone **verifies the route on site**.
+2. **Venue and winter comfort.** Drag tables, heaters and the entrance. Each table gets an explainable **comfort estimate** (0–100) from heater reach and entrance draught. Accessible tables count only after someone **verifies the route on site**; many can be verified at once, after the planner confirms they were physically checked.
+   - **Chairs in rows.** Switch the venue from tables to numbered chairs (A1, A2, B1…). Set the rows, chairs per row, aisles and their width, the stage side, how far apart feuding guests must be, and which chairs are reserved, unavailable or wheelchair spaces. Switching back keeps your tables.
+   - **Capacity check.** Shows seats needed and available, wheelchair spaces needed and verified, and a suggested layout. It warns before you generate a plan and never changes the venue by itself.
 3. **Rules in plain language.** English, Hinglish or common Hindi, for example *"Dadi ko heater ke paas bithao, aur Ramesh uncle aur Suresh uncle ko alag tables pe bithana."*
    - Amazon Bedrock (Nova Lite) or the built-in parser turns wishes into **draft** rules.
    - The planner approves each draft and picks the right guest when a name is ambiguous.
    - Each rule is **mandatory** or a **preference**.
 4. **Seating.** Optimise, then review: metrics, a map, a table drawer, validated manual moves and locks, and **conflict cards** whose fixes are simulated before you apply them.
 5. **Publish and share.** Only complete plans that pass an **independent validator** can be published, and the server re-checks. Versions are immutable, with compare and rollback. Exports: CSV roster, printed roster, QR cards per household.
-6. **Wedding-day command centre.** Late family, cancellation, failed heater, blocked aisle, closed table. You get two evaluated repairs (minimum disruption vs maximum comfort), a recommendation, a before/after map and a staff change list, then approve and republish.
+6. **Wedding-day command centre.** Late family, cancellation, failed heater, blocked aisle, closed table or row. You get two evaluated repairs (minimum disruption vs maximum comfort), a recommendation, a before/after map and a staff change list, then approve and republish.
 
-Guests open `/#/invite/<token>` on their phone and see only their household's tables from the **published** version.
+Guests open `/#/invite/<token>` on their phone and see only their household's tables or chairs from the **published** version.
 
 ## Measured results (local, synthetic data — see [docs/BENCHMARKS.md](docs/BENCHMARKS.md))
 
 | | Result |
 |---|---|
-| Sample wedding (428 attending, 44 tables) | 428/428 seated, 0 mandatory violations, 5/5 wheelchair users at verified access, median 487 ms (7 seeds, Apple M1 Pro) |
-| 1,000 / 2,000 guests | median 667 ms / 2,996 ms, all plans complete and valid |
+| Sample wedding (428 attending, 44 tables) | 428/428 seated, 0 mandatory violations, 5/5 wheelchair users at verified access, median 364 ms (7 seeds, Apple M1 Pro) |
+| Same guests in Chair Mode (480 chairs) | 428/428 seated, 0 mandatory violations, 5/5 wheelchair users in verified spaces, median 1,277 ms |
+| 1,000 / 2,000 guests, tables | median 735 ms / 2,966 ms, all plans complete and valid |
+| 1,000 / 2,000 guests, chairs | median 2,274 ms / 4,556 ms, all plans complete and valid |
 | Accessible aisle at an occupied table blocked | **3** guests moved, vs **105** with the original repair and **400** with a fresh re-solve |
-| 7 wedding-day incidents (late family, cancellations, heater failure, table closed…) | 0–9 guests moved (97.8–100% kept their table) vs 380–418 for a fresh re-solve |
+| 7 wedding-day incidents at tables (late family, cancellations, heater failure, table closed…) | 0–9 guests moved (97.8–100% kept their table) vs 380–418 for a fresh re-solve |
+| 6 wedding-day incidents in Chair Mode | 0–24 guests moved (94.4–100% kept their chair) vs 413–422. One repair, a blocked centre aisle, is correctly left **incomplete**: too few verified wheelchair spaces remain |
 
 These are local measurements on synthetic fixtures, not AWS Lambda timings.
 
@@ -53,6 +60,7 @@ These are local measurements on synthetic fixtures, not AWS Lambda timings.
   2. seat everyone, plus declared comfort wishes
   3. stability in repairs
   4. preferences: families, elders warm, VIPs near the stage
+- **Chair Mode (`shared/chairs.ts`, `chair-solver.ts`, `chair-validate.ts`).** Only the layout is stored and the chairs are derived from it. The solver places households as blocks of touching chairs, improves them with the same annealing idea, and checks keep-apart by rows or chair widths. A wheelchair user takes the space beside an aisle plus the clear chairs next to it.
 - **Independent validator (`shared/validate.ts`).** Does not use the optimizer. It checks any plan, including manual edits and plans sent by a client. The optimizer's own result is validated too: anyone in a remaining violation is unseated, so a returned plan is always valid. When it is incomplete, it says why and whether that is **proven** (a counting argument in `shared/diagnose.ts`) or only a heuristic miss.
 - **Comfort model (`shared/venue.ts`)**: base 55 − entrance draught (≤45) − open-air (15) + heaters (≤45), giving warm ≥ 65 and normal ≥ 45. It is an estimate, not a temperature.
 - **Emergency repair (`shared/repair.ts`)**: the same solver run from the published plan with a stability tier, compared against a fresh re-solve.
@@ -89,9 +97,10 @@ npm run dev        # http://localhost:5173 → "Try a sample wedding"
 ### Tests
 ```bash
 npm run typecheck
-npm test                     # original regression suite + 123 Vitest tests
-npx playwright install chromium && npm run build && npm run test:e2e   # 15 end-to-end tests
+npm test                     # original regression suite + 164 Vitest tests
+npx playwright install chromium && npm run build && npm run test:e2e   # 19 end-to-end tests
 npm run benchmark            # writes docs/BENCHMARKS.md
+npm run benchmark:browser    # times the app inside Chrome (after a build)
 ```
 
 Results from the last run are in [docs/TEST_REPORT.md](docs/TEST_REPORT.md), and the task-by-task status is in [docs/IMPLEMENTATION_LOG.md](docs/IMPLEMENTATION_LOG.md).
@@ -107,6 +116,8 @@ Commas, semicolons or tabs can separate the columns. An optional `id` column kee
 ## Limitations (honest)
 - **Comfort zones are estimates** from heater and entrance geometry. Walk the venue.
 - **Accessibility depends on a person verifying the route.** The software only enforces what you mark as verified.
+- In Chair Mode, "together" means touching chairs, side by side or directly behind. Large households can span two or more rows. Wheelchair spaces must be beside an aisle or side walkway.
+- Switching between tables and chairs, or changing the aisles, means the plan must be generated again and changed wheelchair spaces checked again.
 - The optimizer is a **heuristic**: it cannot prove that no plan exists unless a precheck proves it, and the report says which case applies.
 - The built-in reader understands English, romanised Hindi (Hinglish) and common Hindi-script wording for four rule types. It does not transliterate names: a name typed in Hindi script matches only a guest list in Hindi script. Other phrasing needs Bedrock (signed in).
 - "Maximum comfort" repairs warm more elders but can split a few families. The screen states the trade-off, and minimum disruption is recommended unless the gains justify the moves.
