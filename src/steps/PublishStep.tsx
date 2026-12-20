@@ -28,7 +28,7 @@ export function exportRosterCsv(title: string, v: PlanVersion, staffFields: bool
     const key = (sid: string) => parseChair(sid)!.row * 1000 + parseChair(sid)!.col;
     for (const [gid, sid] of Object.entries(v.assignment).filter(([, s]) => parseChair(s)).sort((a, b) => key(a[1]) - key(b[1]))) line(gid, sid);
     for (const u of v.report.unseated) line(u.guestId);
-    return download(`seating-v${v.versionNo}-${state}.csv`, rows.join('\n'), 'text/csv');
+    return download(`baaratmap-seating-v${v.versionNo}-${state}.csv`, rows.join('\n'), 'text/csv');
   }
   const lines = [csvRow(['event', 'version', 'plan_state', 'plan_status', 'table_id', 'table', 'guest', 'family', 'seat_units', ...(staffFields ? ['needs'] : [])])];
   const tables = [...v.input.tables].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
@@ -40,7 +40,7 @@ export function exportRosterCsv(title: string, v: PlanVersion, staffFields: bool
     const g = byId.get(u.guestId);
     if (g) lines.push(csvRow([title, v.versionNo, state, v.status, '', 'UNSEATED', g.name, g.family, seatUnitsOf(g, v.input.settings), ...(staffFields ? [''] : [])]));
   }
-  download(`seating-v${v.versionNo}-${state}.csv`, lines.join('\n'), 'text/csv');
+  download(`baaratmap-seating-v${v.versionNo}-${state}.csv`, lines.join('\n'), 'text/csv');
 }
 
 export function PublishStep({ P, next, back }: { P: Planner; next: () => void; back: () => void }) {
@@ -53,6 +53,8 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
   const [tokens, setTokens] = useState<Array<{ token: string; householdLabel: string; guestIds: string[] }>>([]);
   const [qr, setQr] = useState<Record<string, string>>({});
   const [staff, setStaff] = useState(false);
+  // links open the live plan, so they follow its seating type even after the venue is switched
+  const linkChairs = isChairMode((pub ?? ev).input);
   const gate = useMemo(() => (latest ? publishCheck(ev, latest) : null), [ev, latest]);
 
   useEffect(() => {
@@ -141,11 +143,11 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
       <div className="card links-card">
         <div className="card-head"><h2>Guest links & QR codes</h2></div>
         {!pub ? (
-          <p className="muted">Publish a plan first. Then each household gets a private link and QR code showing only their own {isChairMode(ev.input) ? 'chairs' : 'table'}.</p>
+          <p className="muted">Publish a plan first. Then each household gets a private link and QR code showing only their own {linkChairs ? 'chairs' : 'table'}.</p>
         ) : (
           <>
             <p className="small">
-              Each household gets a private link that shows only their own {isChairMode(ev.input) ? 'chairs' : 'table'}. Links are shown once — print or send them now. Creating new links turns off the old ones.
+              Each household gets a private link that shows only their own {linkChairs ? 'chairs' : 'table'}. Links are shown once — print or send them now. Creating new links turns off the old ones.
               {P.backend.mode === 'local' && <span className="warn-text"> Local demo: links open only in this browser{!ev.synthetic && !persistOptIn.get() ? ', and only while this wedding is kept in it' : ''}. To send links to guests, sign in to AWS and publish from there.</span>}
             </p>
             <div className="row">
@@ -168,7 +170,7 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
               </button>
               {tokens.length > 0 && (
                 <>
-                  <button type="button" className="ghost small" onClick={() => download('guest-links.csv', [csvRow(['household', 'guests', 'link']), ...tokens.map((t) => csvRow([t.householdLabel, t.guestIds.length, inviteUrl(t.token)]))].join('\n'), 'text/csv')}>
+                  <button type="button" className="ghost small" onClick={() => download('baaratmap-guest-links.csv', [csvRow(['household', 'guests', 'link']), ...tokens.map((t) => csvRow([t.householdLabel, t.guestIds.length, inviteUrl(t.token)]))].join('\n'), 'text/csv')}>
                     <Icon name="download" size={16} /> Links CSV
                   </button>
                   <button
@@ -186,18 +188,21 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
               )}
             </div>
             {tokens.length > 0 && (
+              <>
+              {tokens.length > 120 && <p className="small muted">Showing the first 120 of {tokens.length}. The Links CSV and the printed cards have all of them.</p>}
               <div className="qr-grid" aria-label="Guest QR cards">
                 {tokens.slice(0, 120).map((t) => (
                   <figure key={t.token} className="qr-card">
                     {qr[t.token] ? <img src={qr[t.token]} alt={`QR code for ${t.householdLabel}`} width={140} height={140} /> : <div className="qr-ph" />}
                     <figcaption>
                       <b>{t.householdLabel}</b>
-                      <span className="small">{t.guestIds.length} guest(s) · scan to find your {isChairMode(ev.input) ? 'chairs' : 'table'}</span>
+                      <span className="small">{t.guestIds.length} guest(s) · scan to find your {linkChairs ? 'chairs' : 'table'}</span>
                       <a href={inviteUrl(t.token)} target="_blank" rel="noopener noreferrer" className="small">Open link</a>
                     </figcaption>
                   </figure>
                 ))}
               </div>
+              </>
             )}
           </>
         )}
@@ -206,7 +211,7 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
       </div>
 
       <Section title="Version history" count={P.versions.length}>
-        <p className="small muted">Versions are never overwritten. Rolling back restores an older plan (with its guest list, venue and rules) as a <b>new</b> draft.</p>
+        <p className="small muted">Versions are never overwritten. Rolling back restores an older plan (with its guest list, venue and rules) as a <b>new</b> draft.{P.olderVersions > 0 && ` ${P.olderVersions} older version${P.olderVersions === 1 ? ' is' : 's are'} stored but not listed, to keep this wedding quick to open.`}</p>
         <div className="table-wrap">
         <table className="grid">
           <thead>
@@ -256,7 +261,7 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
           {tokens.map((t) => (
             <figure key={t.token} className="qr-card">
               {qr[t.token] && <img src={qr[t.token]} alt="" width={150} height={150} />}
-              <figcaption><b>{t.householdLabel}</b><br />{ev.title}<br />Scan to find your {isChairMode(ev.input) ? 'chairs' : 'table'}</figcaption>
+              <figcaption><b>{t.householdLabel}</b><br />{ev.title}<br />Scan to find your {linkChairs ? 'chairs' : 'table'}</figcaption>
             </figure>
           ))}
         </div>
@@ -270,10 +275,12 @@ export function ChangeSummary({ a, b, list }: { a: PlanVersion; b: PlanVersion; 
   const name = new Map([...a.input.guests, ...b.input.guests].map((g) => [g.id, g.name]));
   const tables = [...b.input.tables, ...a.input.tables];
   const tname = { get: (id: string) => seatLabel(id, tables) };
+  const switched = isChairMode(a.input) !== isChairMode(b.input);
   return (
     <div>
+      {switched && <p className="warn-text">One version seats guests at tables and the other in chairs, so every seat is different.</p>}
       <p>
-        <b>{cs.unchanged}</b> unchanged · <b>{cs.relocated.length}</b> moved · <b>{cs.newlySeated.length}</b> newly seated · <b>{cs.cancelled.length}</b> cancelled · <b>{cs.newlyUnseated.length}</b> lost their seat · {isChairMode(b.input) ? 'chairs' : 'tables'} affected: {cs.affectedTables.length}
+        <b>{cs.unchanged}</b> unchanged · <b>{cs.relocated.length}</b> moved · <b>{cs.newlySeated.length}</b> newly seated · <b>{cs.cancelled.length}</b> cancelled · <b>{cs.newlyUnseated.length}</b> lost their seat · {switched ? 'seats' : isChairMode(b.input) ? 'chairs' : 'tables'} affected: {cs.affectedTables.length}
       </p>
       {list && (
         <table className="grid small">
@@ -299,7 +306,7 @@ export function PrintRoster({ title, v, meta }: { title: string; v: PlanVersion;
     <div className="print-only roster">
       <header>
         <h1>{title}</h1>
-        <p>{meta} · Version {v.versionNo} · <b>{v.state === 'published' ? 'PUBLISHED' : 'DRAFT — NOT FINAL'}</b> · {v.status === 'FEASIBLE_COMPLETE' ? 'complete' : 'INCOMPLETE'} · printed {new Date().toLocaleString()}</p>
+        <p>{meta} · Version {v.versionNo} · <b>{v.state === 'published' ? 'PUBLISHED' : 'DRAFT — NOT FINAL'}</b> · {v.status === 'FEASIBLE_COMPLETE' ? 'complete' : 'INCOMPLETE'} · printed {new Date().toLocaleString()} · BaaratMap</p>
       </header>
       <div className="print-map">
         <FloorPlan tables={seats} venue={v.input.venue} mode="view" occupancy={occ} showRadius={false} />

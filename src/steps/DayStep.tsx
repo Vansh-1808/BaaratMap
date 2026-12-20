@@ -60,6 +60,21 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
       </section>
     );
 
+  // a repair keeps people where they are, which means nothing when the live plan uses the other kind of seat
+  if (isChairMode(pub.input) !== chairMode)
+    return (
+      <section className="step" aria-labelledby="h-day">
+        <StepHeader id="h-day" title="Wedding day" sub="Replan calmly when things change on the day." />
+        <Empty>
+          <Icon name="bolt" size={28} />
+          <h2>Publish a {chairMode ? 'chair' : 'table'} plan first</h2>
+          <p>Guests see version {pub.versionNo}, which uses {chairMode ? 'tables' : 'chairs'}, but the venue is now set to {chairMode ? 'chairs in rows' : 'tables'}. Publish a new plan, or switch the venue back.</p>
+          <button type="button" className="primary" onClick={goPublish}>Go to publish</button>
+        </Empty>
+        <StepFooter back={back} />
+      </section>
+    );
+
   const add = (i: Incident) => {
     setIncidents((xs) => [...xs, i]);
     setPlan(null);
@@ -312,7 +327,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
           <div className="before-after">
             <figure>
               <figcaption>Before · live version {pub.versionNo}</figcaption>
-              <FloorPlan tables={seats} venue={input.venue} mode="view" occupancy={occupancyOf(pub, input.guests, input.settings.wheelchairSeats, seats)} highlight={new Set(chosen.changes.affectedTables)} highlightLabel="changes in this repair" ariaLabel="Live plan before the repair; tables that change are ringed" showRadius={false} />
+              <FloorPlan tables={seats} venue={input.venue} mode="view" occupancy={occupancyOf(pub, input.guests, input.settings.wheelchairSeats, seats)} highlight={new Set(chosen.changes.affectedTables)} highlightLabel="changes in this repair" ariaLabel={`Live plan before the repair; ${noun}s that change are ringed`} showRadius={false} />
             </figure>
             <figure>
               <figcaption>After · {chosen.label.toLowerCase()}</figcaption>
@@ -323,7 +338,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
                 occupancy={occupancyOf({ assignment: chosen.result.assignment } as PlanVersion, plan.input.guests, input.settings.wheelchairSeats, seatsOf(plan.input))}
                 highlight={new Set(chosen.changes.affectedTables)}
                 highlightLabel="changed in this repair"
-                ariaLabel="Plan after repair; changed tables are ringed"
+                ariaLabel={`Plan after repair; changed ${noun}s are ringed`}
                 showRadius={false}
               />
             </figure>

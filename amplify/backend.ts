@@ -9,7 +9,7 @@ import { planOps } from './functions/plan-ops/resource';
 import { guestLookup } from './functions/guest-lookup/resource';
 
 /**
- * Shaadi Seating Solver backend (AWS Amplify Gen 2)
+ * BaaratMap backend (AWS Amplify Gen 2)
  *  - auth:         Cognito user pool for planners
  *  - data:         AppSync API + DynamoDB tables (Event, PlanVersion, Invitation), owner-only reads
  *  - solveSeating: bounded, validated optimiser

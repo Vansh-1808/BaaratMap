@@ -15,7 +15,7 @@ export function GuestPage({ token }: { token: string }) {
     meta.name = 'referrer';
     meta.content = 'no-referrer';
     document.head.appendChild(meta);
-    document.title = 'Your table';
+    document.title = 'Your seat · BaaratMap';
     void (async () => {
       try {
         const r = await lookupInvitation(token);
@@ -47,7 +47,7 @@ export function GuestPage({ token }: { token: string }) {
         <span className="invite-mark" aria-hidden><Icon name="diya" size={28} /></span>
         {state.loading && (
           <p role="status" className="invite-loading">
-            <span className="spinner" aria-hidden /> Finding your table…
+            <span className="spinner" aria-hidden /> Finding your seat…
           </p>
         )}
         {state.error && (

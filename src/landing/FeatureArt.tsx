@@ -98,3 +98,37 @@ export function LastMinuteArt() {
     </svg>
   );
 }
+
+export function TablesArt() {
+  return (
+    <svg viewBox="0 0 240 160" className="fa fa-tables" aria-hidden="true" focusable="false">
+      {[[62, 56], [176, 56], [119, 112]].map(([x, y], k) => (
+        <g key={k} transform={`translate(${x} ${y})`}>
+          <circle r="22" fill="#fffaf1" stroke="#d9c49a" strokeWidth="1.5" />
+          {Array.from({ length: 8 }, (_, i) => {
+            const a = (i * Math.PI) / 4;
+            return <circle key={i} cx={Math.cos(a) * 34} cy={Math.sin(a) * 34} r="7" fill={['#7b2335', '#ef9a2c', '#2f7d5b'][k]} />;
+          })}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+export function ChairsArt() {
+  return (
+    <svg viewBox="0 0 240 160" className="fa fa-chairs" aria-hidden="true" focusable="false">
+      <rect x="76" y="8" width="88" height="24" rx="6" fill="#f2deb0" stroke="#c9a24c" />
+      <text x="120" y="24" textAnchor="middle" fontSize="10" fontWeight="700" fill="#7b2335">MANDAP</text>
+      {['A', 'B', 'C', 'D'].map((row, r) => (
+        <g key={row}>
+          <text x="14" y={60 + r * 28} textAnchor="middle" fontSize="11" fontWeight="700" fill="#5e4a3a">{row}</text>
+          {Array.from({ length: 8 }, (_, c) => {
+            const mine = r === 1 && c > 4;
+            return <rect key={c} x={28 + c * 22 + (c > 3 ? 22 : 0)} y={46 + r * 28} width="17" height="19" rx="5" fill={mine ? '#7b2335' : '#fffaf1'} stroke={mine ? '#c9a24c' : '#d9c49a'} strokeWidth="1.5" />;
+          })}
+        </g>
+      ))}
+    </svg>
+  );
+}

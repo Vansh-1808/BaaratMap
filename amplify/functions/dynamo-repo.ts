@@ -32,6 +32,11 @@ async function queryAll(table: string, index: string, key: string, value: string
   return out;
 }
 
+/** Large weddings have hundreds of links. Writing them one by one could outlast the Lambda. */
+export async function inBatches<T>(items: T[], run: (x: T) => Promise<unknown>, size = 25) {
+  for (let k = 0; k < items.length; k += size) await Promise.all(items.slice(k, k + size).map(run));
+}
+
 export const dynamoRepo: Repo = {
   async getEvent(id) {
     const r = await doc.send(new GetCommand({ TableName: T.event, Key: { id }, ConsistentRead: true }));
@@ -57,8 +62,8 @@ export const dynamoRepo: Repo = {
     return (await queryAll(T.event, 'byOwner', 'owner', owner)).map((i) => parse<StoredEvent>(i)!);
   },
   async deleteEvent(id) {
-    for (const v of await queryAll(T.version, 'byEvent', 'eventId', id)) await doc.send(new DeleteCommand({ TableName: T.version, Key: { id: v.id } }));
-    for (const i of await queryAll(T.invitation, 'byEventId', 'eventId', id)) await doc.send(new DeleteCommand({ TableName: T.invitation, Key: { id: i.id } }));
+    await inBatches(await queryAll(T.version, 'byEvent', 'eventId', id), (v) => doc.send(new DeleteCommand({ TableName: T.version, Key: { id: v.id } })));
+    await inBatches(await queryAll(T.invitation, 'byEventId', 'eventId', id), (i) => doc.send(new DeleteCommand({ TableName: T.invitation, Key: { id: i.id } })));
     await doc.send(new DeleteCommand({ TableName: T.event, Key: { id } }));
   },
   async getVersion(id) {
@@ -71,8 +76,8 @@ export const dynamoRepo: Repo = {
   async listVersions(eventId) {
     return (await queryAll(T.version, 'byEvent', 'eventId', eventId)).map((i) => parse<StoredVersion>(i)!);
   },
-  async putInvitation(i) {
-    await doc.send(new PutCommand({ TableName: T.invitation, Item: { id: i.id, __typename: 'Invitation', owner: i.owner, eventId: i.eventId, tokenHash: i.tokenHash, data: JSON.stringify(i), createdAt: i.createdAt, updatedAt: now() } }));
+  async putInvitations(list) {
+    await inBatches(list, (i) => doc.send(new PutCommand({ TableName: T.invitation, Item: { id: i.id, __typename: 'Invitation', owner: i.owner, eventId: i.eventId, tokenHash: i.tokenHash, data: JSON.stringify(i), createdAt: i.createdAt, updatedAt: now() } })));
   },
   async getInvitationByHash(hash) {
     const items = await queryAll(T.invitation, 'byTokenHash', 'tokenHash', hash);

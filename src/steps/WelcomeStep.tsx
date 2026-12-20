@@ -7,7 +7,7 @@ import { cloudConfigured } from '../lib/cloud';
 import { Icon } from '../components/Icon';
 import { HeroVenue } from '../landing/HeroVenue';
 import { ArchFrame, FairyLights, Lantern, Petals, Rangoli, Toran } from '../landing/Decor';
-import { AccessArt, DramaArt, LastMinuteArt, WarmArt } from '../landing/FeatureArt';
+import { AccessArt, ChairsArt, DramaArt, LastMinuteArt, TablesArt, WarmArt } from '../landing/FeatureArt';
 import { ImpactRace } from '../landing/ImpactRace';
 import { BENCH } from '../landing/benchmarks';
 import { Counter, useReveal } from '../landing/motion';
@@ -16,17 +16,31 @@ import '../landing/landing.css';
 
 const FEATURES = [
   {
+    id: 'tables',
+    title: 'Tables for the Feast',
+    tag: 'Table Mode',
+    text: 'Seat families around tables. Drag them into place, set how many each one seats, and see who sits where.',
+    Art: TablesArt,
+  },
+  {
+    id: 'chairs',
+    title: 'Chairs for the Pheras',
+    tag: 'Chair Mode',
+    text: 'Set out numbered chairs facing the mandap. Families get touching chairs, and every guest gets a row and chair number.',
+    Art: ChairsArt,
+  },
+  {
     id: 'warm',
     title: 'Keep Dadi Warm',
     tag: 'Winter-aware seating',
-    text: 'Every table gets a comfort estimate from heater reach and entrance draughts, so elders get the cosy seats and nobody shivers by the gate.',
+    text: 'Every seat gets a comfort estimate from heater reach and entrance draughts, so elders get the cosy seats and nobody shivers by the gate.',
     Art: WarmArt,
   },
   {
     id: 'access',
     title: 'A Seat for Everyone',
     tag: 'Accessibility first',
-    text: 'Wheelchair users are only seated at tables with a verified step-free route and space, a mandatory rule the planner never bends.',
+    text: 'Wheelchair users are only seated where someone has verified a step-free route and space, a mandatory rule the planner never bends.',
     Art: AccessArt,
   },
   {
@@ -123,6 +137,7 @@ export function WelcomeStep({ P, user, onStart, onSignIn }: { P: Planner; user: 
             </form>
             <ul className="hero-proof" aria-label="Highlights">
               <li><Icon name="check" size={15} /> {BENCH.sampleGuests} guests seated, every test run valid</li>
+              <li><Icon name="check" size={15} /> Round tables or rows of chairs</li>
               <li><Icon name="check" size={15} /> Runs in your browser, no sign-up needed</li>
             </ul>
           </div>
@@ -147,8 +162,7 @@ export function WelcomeStep({ P, user, onStart, onSignIn }: { P: Planner; user: 
                   type="button"
                   className="event-open"
                   onClick={async () => {
-                    await P.open(e.id);
-                    onStart();
+                    if (await P.open(e.id)) onStart();
                   }}
                 >
                   <span className="event-open-title">{e.title}</span>
@@ -169,11 +183,11 @@ export function WelcomeStep({ P, user, onStart, onSignIn }: { P: Planner; user: 
       <section className="lp-stats" aria-label="Measured results" data-reveal>
         <div className="stat">
           <span className="stat-num"><Counter to={BENCH.sampleGuests} />/{BENCH.sampleGuests}</span>
-          <span className="stat-lab">guests seated in the sample wedding, {BENCH.sampleRuns}/{BENCH.sampleRuns} runs valid</span>
+          <span className="stat-lab">guests seated in the sample wedding, at tables and in chairs, in {BENCH.validRuns}/{BENCH.sampleRuns} runs</span>
         </div>
         <div className="stat">
           <span className="stat-num"><Counter to={BENCH.solveMedianMs} suffix=" ms" /></span>
-          <span className="stat-lab">median time to seat all {BENCH.sampleGuests}</span>
+          <span className="stat-lab">median time to seat all {BENCH.sampleGuests} at tables, {BENCH.chairMedianMs.toLocaleString('en')} ms in chairs</span>
         </div>
         <div className="stat">
           <span className="stat-num"><Counter to={BENCH.largestGuests} /></span>
@@ -181,7 +195,7 @@ export function WelcomeStep({ P, user, onStart, onSignIn }: { P: Planner; user: 
         </div>
         <div className="stat">
           <span className="stat-num"><Counter to={BENCH.emergency.retention} decimals={1} suffix="%" /></span>
-          <span className="stat-lab">kept their table in our blocked-aisle emergency test</span>
+          <span className="stat-lab">kept their seat in our blocked-aisle emergency test</span>
         </div>
         <p className="stat-note">Measured on synthetic weddings on one machine (docs/BENCHMARKS.md). Not AWS timings.</p>
       </section>
@@ -228,7 +242,7 @@ export function WelcomeStep({ P, user, onStart, onSignIn }: { P: Planner; user: 
         <ol className="how-steps">
           {[
             ['users', 'Guests', 'Import a spreadsheet and tag elders, kids and wheelchair users.'],
-            ['venue', 'Venue', 'Place tables and heaters; see warm and draughty zones.'],
+            ['venue', 'Venue', 'Place tables or rows of chairs, and heaters; see warm and draughty zones.'],
             ['rules', 'Rules', 'Type family wishes; approve each rule.'],
             ['seating', 'Seating', 'Get a plan checked by an independent validator.'],
             ['send', 'Publish', 'Share a private QR invite with each household.'],

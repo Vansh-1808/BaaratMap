@@ -1,5 +1,5 @@
 /**
- * Shaadi Seating Solver — optimisation engine (v2).
+ * BaaratMap — optimisation engine (v2).
  *
  * Objective tiers (weights are separated by orders of magnitude so a lower tier can never
  * outweigh a higher one in practice):

@@ -65,7 +65,7 @@ export function ImpactRace() {
         </figure>
         <figure className="race-panel winner">
           <figcaption>
-            <span className="race-label">Shaadi emergency repair</span>
+            <span className="race-label">BaaratMap emergency repair</span>
             <span className="race-num repair">{go ? <Counter to={BENCH.emergency.repair} ms={900} /> : 0} <small>guests moved</small></span>
           </figcaption>
           <Grid moved={repair} run={go} tone="repair" />
@@ -73,7 +73,7 @@ export function ImpactRace() {
       </div>
       <div className="race-result">
         <p className="race-big">{go ? <Counter to={REDUCTION} decimals={2} suffix="%" ms={1800} /> : '0.00%'}</p>
-        <p className="race-sub">fewer guest movements, and {BENCH.emergency.retention}% of seated guests keep their table</p>
+        <p className="race-sub">fewer guest movements, and {BENCH.emergency.retention}% of seated guests keep their seat</p>
         <button
           type="button"
           className="race-replay"
@@ -90,7 +90,7 @@ export function ImpactRace() {
       </div>
       </div>
       <p className="race-note">
-        Measured synthetic benchmark: the 428-guest sample wedding, where the step-free route to an occupied accessible table is blocked (scenario T09 in docs/BENCHMARKS.md). Both plans come from the same input and published plan; your numbers depend on your venue and rules.
+        Measured synthetic benchmark: the {BENCH.sampleGuests}-guest sample wedding at tables, where the step-free route to an occupied accessible table is blocked (scenario T09 in docs/BENCHMARKS.md). Both plans come from the same input and published plan; your numbers depend on your venue and rules.
       </p>
     </div>
   );

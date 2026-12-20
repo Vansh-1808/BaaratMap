@@ -65,6 +65,25 @@ export class CloudError extends Error {
   }
 }
 
+/** Amplify rejects with plain objects or library errors; turn them into something a planner can act on. */
+export function friendlyCloudError(e: unknown): CloudError {
+  if (e instanceof CloudError) return e;
+  const o = e as { name?: string; message?: string; errors?: Array<{ message?: string }> } | null;
+  const text = o?.errors?.map((x) => x.message).filter(Boolean).join('; ') || o?.message || 'Request failed.';
+  const all = `${o?.name ?? ''} ${text}`;
+  if (/NoSignedUser|UserUnAuthenticated|NotAuthorized|Unauthorized|no current user|No federated jwt/i.test(all)) return new CloudError('SESSION', 'Your session has ended. Sign in again. Your latest changes are not saved yet.');
+  if (/network|failed to fetch|load failed/i.test(all)) return new CloudError('NETWORK', 'Could not reach AWS. Check your internet connection and try again.');
+  if (/time(d)? ?out/i.test(all)) return new CloudError('TIMEOUT', 'AWS took too long to answer. Try again.');
+  return new CloudError('GRAPHQL', text);
+}
+async function send<T extends { errors?: unknown }>(run: () => Promise<T>): Promise<T> {
+  const res = await run().catch((e) => {
+    throw friendlyCloudError(e);
+  });
+  if ((res.errors as unknown[] | undefined)?.length) throw friendlyCloudError(res);
+  return res;
+}
+
 export const parseJson = <T,>(v: unknown): T => {
   let x = v;
   for (let k = 0; k < 3 && typeof x === 'string'; k++) x = JSON.parse(x);
@@ -103,8 +122,7 @@ export async function plannerCall<T>(op: string, payload: unknown, mutation: boo
   const c = await client();
   const t0 = performance.now();
   const args = { op, payload: JSON.stringify(payload ?? {}) };
-  const res = mutation ? await c.mutations.plannerMutation(args) : await c.queries.plannerQuery(args);
-  if (res.errors?.length) throw new CloudError('GRAPHQL', res.errors.map((e) => e.message).join('; '));
+  const res = await send(() => (mutation ? c.mutations.plannerMutation(args) : c.queries.plannerQuery(args)));
   const env = parseJson<Envelope<T>>(res.data);
   if (!env || typeof env !== 'object' || typeof env.ok !== 'boolean') throw new CloudError('BAD_RESPONSE', 'Unexpected response from the server.');
   if (!env.ok) throw new CloudError(env.code ?? 'ERROR', env.message ?? 'Request failed.', env.details ?? [], env.correlationId);
@@ -115,8 +133,7 @@ export async function plannerCall<T>(op: string, payload: unknown, mutation: boo
 export async function cloudSolveRaw(input: unknown): Promise<{ result?: unknown; correlationId?: string; serverMs?: number; roundTripMs: number; errors?: string[]; ok: boolean }> {
   const c = await client();
   const t0 = performance.now();
-  const res = await c.queries.solveSeating({ input: JSON.stringify(input) });
-  if (res.errors?.length) throw new CloudError('GRAPHQL', res.errors.map((e) => e.message).join('; '));
+  const res = await send(() => c.queries.solveSeating({ input: JSON.stringify(input) }));
   const env = parseJson<{ ok: boolean; result?: unknown; errors?: string[]; correlationId?: string; serverMs?: number }>(res.data);
   if (!env || typeof env.ok !== 'boolean') throw new CloudError('BAD_RESPONSE', 'Unexpected response from the solver.');
   return { ...env, roundTripMs: Math.round(performance.now() - t0) };
@@ -125,16 +142,14 @@ export async function cloudSolveRaw(input: unknown): Promise<{ result?: unknown;
 export async function cloudParseRaw(text: string): Promise<{ ok: boolean; structured?: unknown; reason?: string; correlationId?: string; serverMs?: number; roundTripMs: number; modelId?: string }> {
   const c = await client();
   const t0 = performance.now();
-  const res = await c.queries.parseRules({ text });
-  if (res.errors?.length) throw new CloudError('GRAPHQL', res.errors.map((e) => e.message).join('; '));
+  const res = await send(() => c.queries.parseRules({ text }));
   const env = parseJson<{ ok: boolean; structured?: unknown; reason?: string; correlationId?: string; serverMs?: number; modelId?: string }>(res.data);
   return { ...env, roundTripMs: Math.round(performance.now() - t0) };
 }
 
 export async function cloudGuestLookup(token: string): Promise<unknown> {
   const c = await client('apiKey');
-  const res = await c.queries.guestLookup({ token });
-  if (res.errors?.length) throw new CloudError('GRAPHQL', 'Lookup failed.');
+  const res = await send(() => c.queries.guestLookup({ token }));
   return parseJson(res.data);
 }
 

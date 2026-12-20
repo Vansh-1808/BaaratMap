@@ -1,0 +1,13 @@
+{
+  "sampleGuests": 428,
+  "sampleRuns": 14,
+  "validRuns": 14,
+  "solveMedianMs": 361,
+  "chairMedianMs": 1240,
+  "largestGuests": 2000,
+  "emergency": {
+    "fresh": 400,
+    "repair": 3,
+    "retention": 99.3
+  }
+}

@@ -63,6 +63,7 @@ test('chair mode: layout, bulk verification, plan, publish, guest link and repla
   await expect(guest.locator('.invite-title')).toBeVisible();
   await expect(guest.locator('.guest-tables')).toContainText(/Row [A-Z], Chair \d+/);
   await guest.screenshot({ path: 'test-results/chairs-guest.png', fullPage: true });
+  await expect(guest).toHaveTitle('Your seat · BaaratMap');
   await guest.close();
 
   const csv = page.waitForEvent('download');
@@ -81,17 +82,34 @@ test('chair mode: layout, bulk verification, plan, publish, guest link and repla
   await page.getByRole('button', { name: 'Preview repair options' }).click();
   await expect(page.getByText('Kept their chair')).toBeVisible({ timeout: 60_000 });
   await page.screenshot({ path: 'test-results/chairs-day.png', fullPage: true });
+
+  // guests still see chairs after the venue is switched, and no table repair is offered against a chair plan
+  await goStep(page, /Venue/);
+  await page.getByRole('radio', { name: 'Tables', exact: true }).click();
+  await goStep(page, /Publish/);
+  await expect(page.locator('.links-card')).toContainText('only their own chairs');
+  await goStep(page, /Wedding day/);
+  await expect(page.getByText('Publish a table plan first')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('switching to chairs and back keeps the tables, and the table plan stays current', async ({ page }) => {
+  const asked: string[] = [];
+  let agree = false;
+  page.on('dialog', (d) => (asked.push(d.message()), agree ? d.accept() : d.dismiss()));
   await startSample(page);
   await generate(page);
   const before = await page.locator('.banner-meta').textContent();
   await goStep(page, /Venue/);
   await page.getByRole('radio', { name: 'Chairs in rows' }).click();
+  expect(asked[0]).toContain('Version 1 will be out of date');
+  await expect(page.locator('.fp-table')).toHaveCount(44); // said no: nothing changed
+  agree = true;
+  await page.getByRole('radio', { name: 'Chairs in rows' }).click();
   await goStep(page, /Seating/);
   await expect(page.locator('.status-row')).toContainText('Out of date');
+  await expect(page.locator('.status-row')).toContainText('This plan seats guests at tables');
+  await expect(page.locator('.old-results')).toContainText('Results of version 1');
   await goStep(page, /Venue/);
   await page.getByRole('radio', { name: 'Tables', exact: true }).click();
   await expect(page.locator('.fp-table')).toHaveCount(44);

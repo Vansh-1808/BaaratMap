@@ -8,7 +8,7 @@ export type BackendMode = 'local' | 'cloud';
 export interface PlannerBackend {
   mode: BackendMode;
   listEvents(): Promise<Array<Pick<StoredEvent, 'id' | 'title' | 'date' | 'revision' | 'publishedVersionId' | 'updatedAt' | 'synthetic'>>>;
-  getEvent(eventId: string): Promise<{ event: StoredEvent; versions: StoredVersion[] }>;
+  getEvent(eventId: string): ReturnType<Ops['getEvent']>;
   createEvent(args: Parameters<Ops['createEvent']>[1]): Promise<StoredEvent>;
   saveEvent(args: Parameters<Ops['saveEvent']>[1]): Promise<StoredEvent>;
   deleteEvent(eventId: string): Promise<void>;
