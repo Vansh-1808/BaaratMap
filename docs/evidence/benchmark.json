@@ -1,5 +1,5 @@
 {
-  "env": "Darwin 27.2.0 · Apple M1 Pro ×10 · Node v26.10.0 · 2026-12-20T13:58:29.861Z",
+  "env": "Darwin 27.2.0 · Apple M1 Pro ×10 · Node v26.10.0 · 2026-12-20T14:41:26.781Z",
   "solve": [
     {
       "mode": "Table",
@@ -7,14 +7,14 @@
       "guests": 428,
       "seats": 440,
       "runs": 7,
-      "medianMs": 364,
-      "maxMs": 576,
+      "medianMs": 361,
+      "maxMs": 568,
       "seated": "100.0%",
       "complete": "7/7",
       "hard": 0,
       "wheelchair": "35/35",
       "families": "479/525 (91%)",
-      "heapMb": 19,
+      "heapMb": 20,
       "eventKb": 59,
       "planKb": 73,
       "timedOut": 0
@@ -25,14 +25,14 @@
       "guests": 428,
       "seats": 480,
       "runs": 7,
-      "medianMs": 1277,
-      "maxMs": 1308,
+      "medianMs": 1240,
+      "maxMs": 1253,
       "seated": "100.0%",
       "complete": "7/7",
       "hard": 0,
       "wheelchair": "35/35",
       "families": "514/525 (98%)",
-      "heapMb": 34,
+      "heapMb": 30,
       "eventKb": 51,
       "planKb": 63,
       "timedOut": 0
@@ -43,14 +43,14 @@
       "guests": 100,
       "seats": 110,
       "runs": 5,
-      "medianMs": 39,
-      "maxMs": 44,
+      "medianMs": 44,
+      "maxMs": 50,
       "seated": "100.0%",
       "complete": "5/5",
       "hard": 0,
       "wheelchair": "4/4",
       "families": "103/103 (100%)",
-      "heapMb": 30,
+      "heapMb": 31,
       "eventKb": 12,
       "planKb": 14,
       "timedOut": 0
@@ -61,14 +61,14 @@
       "guests": 100,
       "seats": 112,
       "runs": 5,
-      "medianMs": 163,
+      "medianMs": 160,
       "maxMs": 168,
       "seated": "100.0%",
       "complete": "5/5",
       "hard": 0,
       "wheelchair": "4/4",
       "families": "103/103 (100%)",
-      "heapMb": 36,
+      "heapMb": 33,
       "eventKb": 10,
       "planKb": 12,
       "timedOut": 0
@@ -79,14 +79,14 @@
       "guests": 500,
       "seats": 540,
       "runs": 5,
-      "medianMs": 264,
-      "maxMs": 279,
+      "medianMs": 256,
+      "maxMs": 286,
       "seated": "100.0%",
       "complete": "5/5",
       "hard": 0,
       "wheelchair": "32/32",
       "families": "482/486 (99%)",
-      "heapMb": 37,
+      "heapMb": 30,
       "eventKb": 57,
       "planKb": 65,
       "timedOut": 0
@@ -97,14 +97,14 @@
       "guests": 500,
       "seats": 552,
       "runs": 5,
-      "medianMs": 1163,
-      "maxMs": 1195,
+      "medianMs": 1145,
+      "maxMs": 1170,
       "seated": "100.0%",
       "complete": "5/5",
       "hard": 0,
       "wheelchair": "32/32",
       "families": "486/486 (100%)",
-      "heapMb": 40,
+      "heapMb": 35,
       "eventKb": 48,
       "planKb": 56,
       "timedOut": 0
@@ -115,14 +115,14 @@
       "guests": 1000,
       "seats": 1070,
       "runs": 5,
-      "medianMs": 735,
-      "maxMs": 808,
+      "medianMs": 705,
+      "maxMs": 776,
       "seated": "100.0%",
       "complete": "5/5",
       "hard": 0,
       "wheelchair": "58/58",
       "families": "951/960 (99%)",
-      "heapMb": 31,
+      "heapMb": 39,
       "eventKb": 115,
       "planKb": 129,
       "timedOut": 0
@@ -133,14 +133,14 @@
       "guests": 1000,
       "seats": 1116,
       "runs": 5,
-      "medianMs": 2274,
-      "maxMs": 2347,
+      "medianMs": 2064,
+      "maxMs": 2101,
       "seated": "100.0%",
       "complete": "5/5",
       "hard": 0,
       "wheelchair": "58/58",
       "families": "960/960 (100%)",
-      "heapMb": 46,
+      "heapMb": 32,
       "eventKb": 95,
       "planKb": 111,
       "timedOut": 0
@@ -151,14 +151,14 @@
       "guests": 1200,
       "seats": 1280,
       "runs": 5,
-      "medianMs": 1022,
-      "maxMs": 1269,
+      "medianMs": 884,
+      "maxMs": 1181,
       "seated": "100.0%",
       "complete": "5/5",
       "hard": 0,
       "wheelchair": "74/74",
       "families": "1151/1160 (99%)",
-      "heapMb": 58,
+      "heapMb": 51,
       "eventKb": 138,
       "planKb": 155,
       "timedOut": 0
@@ -169,14 +169,14 @@
       "guests": 1200,
       "seats": 1332,
       "runs": 5,
-      "medianMs": 2654,
-      "maxMs": 2794,
+      "medianMs": 2524,
+      "maxMs": 2556,
       "seated": "100.0%",
       "complete": "5/5",
       "hard": 0,
       "wheelchair": "74/74",
       "families": "1160/1160 (100%)",
-      "heapMb": 47,
+      "heapMb": 42,
       "eventKb": 114,
       "planKb": 133,
       "timedOut": 0
@@ -187,14 +187,14 @@
       "guests": 2000,
       "seats": 2130,
       "runs": 3,
-      "medianMs": 2966,
-      "maxMs": 3208,
+      "medianMs": 2653,
+      "maxMs": 3032,
       "seated": "100.0%",
       "complete": "3/3",
       "hard": 0,
       "wheelchair": "66/66",
       "families": "1162/1172 (99%)",
-      "heapMb": 47,
+      "heapMb": 52,
       "eventKb": 233,
       "planKb": 262,
       "timedOut": 0
@@ -205,14 +205,14 @@
       "guests": 2000,
       "seats": 2208,
       "runs": 3,
-      "medianMs": 4556,
-      "maxMs": 4636,
+      "medianMs": 4430,
+      "maxMs": 4501,
       "seated": "100.0%",
       "complete": "3/3",
       "hard": 0,
       "wheelchair": "66/66",
       "families": "1172/1172 (100%)",
-      "heapMb": 64,
+      "heapMb": 62,
       "eventKb": 191,
       "planKb": 223,
       "timedOut": 0
@@ -223,14 +223,14 @@
       "guests": 428,
       "seats": 440,
       "runs": 1,
-      "medianMs": 341,
-      "maxMs": 341,
+      "medianMs": 333,
+      "maxMs": 333,
       "seated": "98.8%",
       "complete": "0/1",
       "hard": 0,
       "wheelchair": "0/5",
       "families": "67/75 (89%)",
-      "heapMb": 36,
+      "heapMb": 43,
       "eventKb": 59,
       "planKb": 74,
       "timedOut": 0
@@ -241,14 +241,14 @@
       "guests": 428,
       "seats": 480,
       "runs": 1,
-      "medianMs": 1269,
-      "maxMs": 1269,
+      "medianMs": 1238,
+      "maxMs": 1238,
       "seated": "98.8%",
       "complete": "0/1",
       "hard": 0,
       "wheelchair": "0/5",
       "families": "70/75 (93%)",
-      "heapMb": 49,
+      "heapMb": 56,
       "eventKb": 51,
       "planKb": 63,
       "timedOut": 0
@@ -259,14 +259,14 @@
       "guests": 428,
       "seats": 400,
       "runs": 1,
-      "medianMs": 931,
-      "maxMs": 931,
+      "medianMs": 903,
+      "maxMs": 903,
       "seated": "92.3%",
       "complete": "0/1",
       "hard": 0,
       "wheelchair": "5/5",
       "families": "58/75 (77%)",
-      "heapMb": 51,
+      "heapMb": 67,
       "eventKb": 59,
       "planKb": 75,
       "timedOut": 0
@@ -277,14 +277,14 @@
       "guests": 428,
       "seats": 384,
       "runs": 1,
-      "medianMs": 1298,
-      "maxMs": 1298,
+      "medianMs": 1273,
+      "maxMs": 1273,
       "seated": "88.6%",
       "complete": "0/1",
       "hard": 0,
       "wheelchair": "5/5",
       "families": "36/75 (48%)",
-      "heapMb": 65,
+      "heapMb": 48,
       "eventKb": 51,
       "planKb": 66,
       "timedOut": 0
@@ -299,7 +299,7 @@
       "freshMoved": 400,
       "retention": "99.3%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 1246
+      "ms": 1196
     },
     {
       "mode": "Table",
@@ -309,7 +309,7 @@
       "freshMoved": 395,
       "retention": "100.0%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 969
+      "ms": 934
     },
     {
       "mode": "Table",
@@ -319,7 +319,7 @@
       "freshMoved": 418,
       "retention": "100.0%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 1223
+      "ms": 1191
     },
     {
       "mode": "Table",
@@ -329,7 +329,7 @@
       "freshMoved": 394,
       "retention": "100.0%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 711
+      "ms": 684
     },
     {
       "mode": "Table",
@@ -339,7 +339,7 @@
       "freshMoved": 399,
       "retention": "100.0%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 1272
+      "ms": 1210
     },
     {
       "mode": "Table",
@@ -349,7 +349,7 @@
       "freshMoved": 406,
       "retention": "100.0%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 1002
+      "ms": 954
     },
     {
       "mode": "Table",
@@ -359,7 +359,7 @@
       "freshMoved": 380,
       "retention": "97.8%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 829
+      "ms": 794
     },
     {
       "mode": "Chair",
@@ -369,7 +369,7 @@
       "freshMoved": 418,
       "retention": "99.5%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 3167
+      "ms": 3126
     },
     {
       "mode": "Chair",
@@ -379,7 +379,7 @@
       "freshMoved": 422,
       "retention": "98.8%",
       "status": "FEASIBLE_INCOMPLETE",
-      "ms": 3249
+      "ms": 3139
     },
     {
       "mode": "Chair",
@@ -389,7 +389,7 @@
       "freshMoved": 413,
       "retention": "100.0%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 3158
+      "ms": 3103
     },
     {
       "mode": "Chair",
@@ -399,7 +399,7 @@
       "freshMoved": 414,
       "retention": "100.0%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 3137
+      "ms": 3105
     },
     {
       "mode": "Chair",
@@ -409,7 +409,7 @@
       "freshMoved": 418,
       "retention": "100.0%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 3123
+      "ms": 3093
     },
     {
       "mode": "Chair",
@@ -419,7 +419,7 @@
       "freshMoved": 415,
       "retention": "94.4%",
       "status": "FEASIBLE_COMPLETE",
-      "ms": 3299
+      "ms": 3106
     }
   ]
 }

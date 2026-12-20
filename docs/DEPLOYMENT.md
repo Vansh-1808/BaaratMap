@@ -9,15 +9,15 @@ Status: **deployed** to Amplify Hosting in `us-east-1`: https://main.d1bmjl27zv3
 3. **Bedrock access.** In the Bedrock console, check Model access / availability of **Amazon Nova Lite** in your region and account. Try it once in the playground with synthetic text.
 4. **Credentials.** Prefer IAM Identity Center:
    ```bash
-   aws configure sso            # profile name e.g. shaadi-dev
-   aws sso login --profile shaadi-dev
-   aws sts get-caller-identity --profile shaadi-dev   # confirm the account/role
+   aws configure sso            # profile name e.g. baaratmap-dev
+   aws sso login --profile baaratmap-dev
+   aws sts get-caller-identity --profile baaratmap-dev   # confirm the account/role
    ```
 5. **Local checks, then sandbox.**
    ```bash
    npm install
    npm run typecheck && npm test && npm run build
-   npx ampx sandbox --profile shaadi-dev     # first run may ask to bootstrap CDK: yes
+   npx ampx sandbox --profile baaratmap-dev     # first run may ask to bootstrap CDK: yes
    # new terminal, after "Deployment completed":
    npm run dev
    ```
@@ -53,6 +53,11 @@ Known risks on first deploy, in rough order of likelihood:
 - **Rolling back** to a version without Chair Mode is safe for table weddings. Do not open or publish chair weddings with the old version.
 - A Gen 3 preview (`amplify.jsonc`) builds the frontend only.
 
+### BaaratMap release update
+- **No database migration.** Records, table names and API operations are unchanged. Weddings saved in a browser keep working because the storage keys keep their old name.
+- **The package is now called `baaratmap`.** The hosted app is identified by its Amplify app id and branch, so this does not touch it. A personal `npx ampx sandbox` uses the package name: delete an old sandbox before you pull this change, or it stays behind as a separate stack.
+- **Deploy frontend and backend together** (the normal branch build). An older backend also works; it lists every version.
+
 ## D03 — Operate safely
 - Use synthetic data for the public demo.
 - The AppSync API key used by guest links has its own expiry (see `amplify/data/resource.ts`). Renew it before it lapses, or every guest link stops working.
@@ -61,6 +66,6 @@ Known risks on first deploy, in rough order of likelihood:
 - Not configured yet (recommended before real use): CloudWatch log retention and alarms, AppSync WAF / rate limiting, and Lambda reserved concurrency (check the account concurrency quota first).
 - Cleanup after the competition, only with the owner's approval:
   ```bash
-  npx ampx sandbox delete --profile shaadi-dev
+  npx ampx sandbox delete --profile baaratmap-dev
   ```
   For hosting, delete the app in the Amplify console.
