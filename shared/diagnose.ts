@@ -5,6 +5,8 @@
 import type { Constraint, SolveInput, Table, Violation } from './types';
 import { priorityOf } from './types';
 import { effectiveTables, isVerifiedAccessible, wheelchairSpacesOf } from './venue';
+import { isChairId, isChairMode } from './chairs';
+import { diagnoseChairs } from './chair-validate';
 import { attendingGuests, isWheelchair, pairKey, seatUnitsOf } from './units';
 
 export interface Diagnosis {
@@ -28,7 +30,7 @@ export interface Diagnosis {
   };
 }
 
-class UnionFind {
+export class UnionFind {
   p = new Map<string, string>();
   find(x: string): string {
     if (!this.p.has(x)) this.p.set(x, x);
@@ -43,7 +45,11 @@ class UnionFind {
   }
 }
 
+/** A lock made in the other mode. It is kept for when the planner switches back, but it cannot apply now. */
+export const lockForOtherMode = (c: Constraint, input: SolveInput) => c.type === 'pin' && isChairId(c.table) !== isChairMode(input);
+
 export function diagnose(input: SolveInput): Diagnosis {
+  if (isChairMode(input)) return diagnoseChairs(input);
   const { settings } = input;
   const attending = attendingGuests(input.guests, settings.includeMaybe);
   const byId = new Map(attending.map((g) => [g.id, g]));
@@ -63,6 +69,7 @@ export function diagnose(input: SolveInput): Diagnosis {
   const rules: Constraint[] = [];
   const seen = new Map<string, Constraint>();
   for (const c of input.constraints) {
+    if (lockForOtherMode(c, input)) continue;
     const ids = c.type === 'apart' || c.type === 'together' ? [c.a, c.b] : [c.guest];
     if (!ids.every((x) => byId.has(x))) {
       warnings.push({ code: 'RULE_NOT_ATTENDING', message: `Rule "${c.note ?? c.type}" ignored: a guest in it is not attending.`, constraintId: c.id, guests: ids });
@@ -247,6 +254,7 @@ export function activeRules(input: SolveInput): Constraint[] {
   const seen = new Set<string>();
   const out: Constraint[] = [];
   for (const c of input.constraints) {
+    if (lockForOtherMode(c, input)) continue;
     const ids = c.type === 'apart' || c.type === 'together' ? [c.a, c.b] : [c.guest];
     if (!ids.every((x) => attending.has(x))) continue;
     const k = c.type === 'pin' ? `pin:${c.guest}:${c.table}` : pairKey(c);

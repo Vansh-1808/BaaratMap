@@ -5,10 +5,12 @@
  * a saved plan or a forged client request) against the input and computes the metrics.
  * Publication is allowed only when status === 'FEASIBLE_COMPLETE'.
  */
-import type { Metrics, PlanStatus, SolveInput, UnseatedGuest, ValidationReport, Violation } from './types';
+import type { Guest, Metrics, PlanStatus, SolveInput, UnseatedGuest, ValidationReport, Violation } from './types';
 import { priorityOf } from './types';
 import { diagnose, activeRules, type Diagnosis } from './diagnose';
 import { effectiveTables, isVerifiedAccessible, wheelchairSpacesOf } from './venue';
+import { isChairMode } from './chairs';
+import { validateChairs } from './chair-validate';
 import { attendingGuests, familyKey, isWheelchair, seatUnitsOf } from './units';
 
 export function validateAssignment(
@@ -16,6 +18,7 @@ export function validateAssignment(
   assignment: Record<string, string>,
   opts: { diagnosis?: Diagnosis; previous?: Record<string, string> } = {},
 ): ValidationReport {
+  if (isChairMode(input)) return validateChairs(input, assignment, opts);
   const { settings } = input;
   const dx = opts.diagnosis ?? diagnose(input);
   const allGuests = new Map(input.guests.map((g) => [g.id, g]));
@@ -178,6 +181,25 @@ export function validateAssignment(
   return { valid, status, hard, unseated, venue, soft, warnings: dx.warnings, contradictions: dx.contradictions, metrics };
 }
 
+/** Who kept their seat compared with an earlier plan. Same definition in Table Mode and Chair Mode. */
+export function stabilityOf(attending: Guest[], seated: Map<string, string>, previous: Record<string, string>): NonNullable<Metrics['stability']> {
+  const attendingIds = new Set(attending.map((g) => g.id));
+  const s = { previouslySeated: 0, retained: 0, relocated: 0, newlyUnseated: 0, newArrivals: 0, cancelled: 0 };
+  for (const [gid, tid] of Object.entries(previous)) {
+    if (!attendingIds.has(gid)) {
+      s.cancelled++;
+      continue;
+    }
+    s.previouslySeated++;
+    const now = seated.get(gid);
+    if (now === undefined) s.newlyUnseated++;
+    else if (now === tid) s.retained++;
+    else s.relocated++;
+  }
+  s.newArrivals = attending.filter((g) => !(g.id in previous)).length;
+  return { ...s, retentionRate: s.previouslySeated ? s.retained / s.previouslySeated : null };
+}
+
 function computeMetrics(
   input: SolveInput,
   seated: Map<string, string>,
@@ -242,36 +264,7 @@ function computeMetrics(
     else if (members.reduce((s, m) => s + seatUnitsOf(byId.get(m)!, settings), 0) > maxCap) families.unavoidableSplit++;
   }
 
-  let stability: Metrics['stability'];
-  if (previous) {
-    const attendingIds = new Set(attending.map((g) => g.id));
-    let previouslySeated = 0;
-    let retained = 0;
-    let relocated = 0;
-    let newlyUnseated = 0;
-    let cancelled = 0;
-    for (const [gid, tid] of Object.entries(previous)) {
-      if (!attendingIds.has(gid)) {
-        cancelled++;
-        continue;
-      }
-      previouslySeated++;
-      const now = seated.get(gid);
-      if (now === undefined) newlyUnseated++;
-      else if (now === tid) retained++;
-      else relocated++;
-    }
-    const newArrivals = attending.filter((g) => !(g.id in previous)).length;
-    stability = {
-      previouslySeated,
-      retained,
-      relocated,
-      newlyUnseated,
-      newArrivals,
-      cancelled,
-      retentionRate: previouslySeated ? retained / previouslySeated : null,
-    };
-  }
+  const stability = previous ? stabilityOf(attending, seated, previous) : undefined;
 
   return {
     attending: attending.length,

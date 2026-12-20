@@ -22,6 +22,8 @@ import { validateAssignment } from './validate';
 import { effectiveTables, isVerifiedAccessible, tableXY, wheelchairSpacesOf, CELL_W, generateHall as genHall } from './venue';
 import { attendingGuests as attending, familyKey, isWheelchair, seatUnitsOf } from './units';
 import { inputHash } from './hash';
+import { isChairMode } from './chairs';
+import { searchChairs } from './chair-solver';
 
 export const generateHall = genHall;
 export const attendingGuests = attending;
@@ -80,6 +82,10 @@ export function solve(input: SolveInput, start?: Record<string, string>): SolveR
   const { settings } = input;
   const mode: SolveMode = input.previous ? (settings.mode && settings.mode !== 'fresh' ? settings.mode : 'maxComfort') : 'fresh';
   const deadline = t0 + Math.max(100, settings.maxMs ?? 8000);
+  if (isChairMode(input)) {
+    const r = searchChairs(input, mode, deadline, mulberry32(settings.seed || 1), start);
+    return finish(input, mode, t0, r);
+  }
   const tables: Table[] = effectiveTables(input.tables, input.venue);
   const guests = attending(input.guests, settings.includeMaybe);
   const rules = activeRules(input);
@@ -532,36 +538,32 @@ export function solve(input: SolveInput, start?: Record<string, string>): SolveR
     report = validateAssignment(input, toAssignment(), { diagnosis: dx });
   }
 
-  const assignment = toAssignment();
-  const unseated = guests.filter((_, i) => a[i] === U).map((g) => g.id);
-  const moved: string[] = [];
-  if (input.previous) {
-    for (const g of guests) {
-      const p = input.previous[g.id];
-      if (p !== undefined && assignment[g.id] !== p) moved.push(g.id);
-    }
-  }
-  const computeMs = Date.now() - t0;
-  let status = report.status;
-  if (timedOut && status !== 'FEASIBLE_COMPLETE') status = 'TIMEOUT';
+  return finish(input, mode, t0, { assignment: toAssignment(), report, iterations, timedOut, score: Math.round(totalCost()) });
+}
 
+/** Wraps a search outcome in the result format shared by both modes. */
+function finish(input: SolveInput, mode: SolveMode, t0: number, r: { assignment: Record<string, string>; report: ReturnType<typeof validateAssignment>; iterations: number; timedOut: boolean; score: number }): SolveResult {
+  const { assignment, report } = r;
+  const guests = attending(input.guests, input.settings.includeMaybe);
+  const computeMs = Date.now() - t0;
+  const status = r.timedOut && report.status !== 'FEASIBLE_COMPLETE' ? 'TIMEOUT' : report.status;
   return {
     status,
     assignment,
-    unseated,
+    unseated: guests.filter((g) => assignment[g.id] === undefined).map((g) => g.id),
     report: { ...report, status },
     meta: {
       engine: 'browser',
       solverVersion: SOLVER_VERSION,
       inputHash: inputHash(input),
-      seed: settings.seed,
+      seed: input.settings.seed,
       mode,
       computeMs,
-      timedOut,
-      iterations,
+      timedOut: r.timedOut,
+      iterations: r.iterations,
     },
-    score: Math.round(totalCost()),
-    moved,
+    score: r.score,
+    moved: input.previous ? guests.filter((g) => input.previous![g.id] !== undefined && assignment[g.id] !== input.previous![g.id]).map((g) => g.id) : [],
     ...legacy(report, computeMs),
   };
 }

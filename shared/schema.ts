@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { LIMITS } from './types';
 import type { SolveInput } from './types';
+import { chairExists } from './chairs';
 
 const id = z.string().trim().min(1, 'id is required').max(64, 'id too long').regex(/^[A-Za-z0-9_.:-]+$/, 'id may only use letters, digits, _ . : -');
 const name = z.string().trim().min(1, 'name is required').max(LIMITS.maxNameLength, `name longer than ${LIMITS.maxNameLength} characters`);
@@ -87,6 +88,32 @@ export const VenueSchema = z
   })
   .strip();
 
+const chairName = z.string().regex(/^[A-Z]{1,2}[1-9][0-9]?$/, 'chair must look like A12');
+const chairNames = z.array(chairName).max(LIMITS.maxChairs);
+export const ChairLayoutSchema = z
+  .object({
+    rows: z.number().int().min(1).max(LIMITS.maxChairRows),
+    perRow: z.number().int().min(1).max(LIMITS.maxChairsPerRow),
+    aisles: z.number().int().min(0).max(8),
+    aisleWidth: finite.min(0.5).max(6),
+    stage: z.enum(['left', 'centre', 'right']),
+    nearRows: z.number().int().min(0).max(LIMITS.maxChairRows),
+    apartRows: z.number().int().min(1).max(20),
+    apartChairs: z.number().int().min(1).max(40),
+    unavailable: chairNames,
+    reserved: chairNames,
+    accessible: chairNames,
+    verified: chairNames,
+  })
+  .strip()
+  .refine((l) => l.rows * l.perRow <= LIMITS.maxChairs, `more than ${LIMITS.maxChairs} chairs`)
+  .refine((l) => l.aisles < l.perRow, 'more aisles than chairs in a row');
+
+export const SeatingSchema = z
+  .object({ mode: z.enum(['table', 'chair']), chairs: ChairLayoutSchema.optional(), savedVenue: VenueSchema.optional() })
+  .strip()
+  .refine((s) => s.mode === 'table' || !!s.chairs, 'Chair Mode needs a chair layout');
+
 export const SolveInputSchema = z
   .object({
     guests: z.array(GuestSchema).max(LIMITS.maxGuests, `more than ${LIMITS.maxGuests} guests`),
@@ -94,6 +121,7 @@ export const SolveInputSchema = z
     constraints: z.array(ConstraintSchema).max(LIMITS.maxConstraints, `more than ${LIMITS.maxConstraints} rules`).default([]),
     settings: SettingsSchema,
     venue: VenueSchema.optional(),
+    seating: SeatingSchema.optional(),
     previous: z.record(id, id).optional(),
   })
   .superRefine((v, ctx) => {
@@ -118,7 +146,7 @@ export const SolveInputSchema = z
         if (c.a === c.b) ctx.addIssue({ code: 'custom', path: p, message: 'a rule cannot pair a guest with themself' });
       } else {
         if (!gids.has(c.guest)) ctx.addIssue({ code: 'custom', path: [...p, 'guest'], message: `rule refers to unknown guest "${c.guest}"` });
-        if (c.type === 'pin' && !tids.has(c.table)) ctx.addIssue({ code: 'custom', path: [...p, 'table'], message: `pin refers to unknown table "${c.table}"` });
+        if (c.type === 'pin' && !tids.has(c.table) && !(v.seating?.chairs && chairExists(v.seating.chairs, c.table))) ctx.addIssue({ code: 'custom', path: [...p, 'table'], message: `pin refers to unknown table "${c.table}"` });
       }
     });
     // previous may legitimately mention removed tables or cancelled/removed guests (emergency repair);

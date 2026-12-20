@@ -106,9 +106,40 @@ export interface SolverSettings {
   mode?: SolveMode;
 }
 
+/**
+ * A block of numbered chairs facing the stage (Chair Mode). Only the layout is stored; the chairs are
+ * derived from it (shared/chairs.ts), so 2,000 chairs do not add 2,000 records to the saved event.
+ * Chairs are named row letter + number, left to right as seen from the entrance: A1, A2 … B1.
+ */
+export interface ChairLayout {
+  rows: number;
+  perRow: number; // chairs per row, across all sections
+  aisles: number; // aisles inside the block; there is always a walkway on the left and right edge
+  aisleWidth: number; // metres
+  stage: 'left' | 'centre' | 'right';
+  nearRows: number; // rows from the stage that count as "near the stage"
+  /** Keep-apart rules hold when guests are this many rows apart… */
+  apartRows: number;
+  /** …or this many chair-widths apart sideways. */
+  apartChairs: number;
+  unavailable: string[]; // chair names that cannot be used
+  reserved: string[]; // held by the planner: only a guest locked to the chair may sit there
+  accessible: string[]; // wheelchair spaces (a chair beside an aisle or walkway)
+  verified: string[]; // subset of `accessible` that someone checked on site
+}
+
+export interface Seating {
+  mode: 'table' | 'chair';
+  chairs?: ChairLayout;
+  /** Floor plan of the mode that is not in use, so switching back restores it. Never affects a plan. */
+  savedVenue?: Venue;
+}
+
 export interface SolveInput {
   guests: Guest[];
   tables: Table[];
+  /** Absent = Table Mode, exactly as before. `tables` is kept, but not used, in Chair Mode. */
+  seating?: Seating;
   constraints: Constraint[];
   settings: SolverSettings;
   venue?: Venue;
@@ -218,7 +249,7 @@ export interface SolveResult {
   };
 }
 
-export const SOLVER_VERSION = '2.1.0';
+export const SOLVER_VERSION = '2.2.0';
 
 export const DEFAULT_SETTINGS: SolverSettings = {
   wheelchairSeats: 2,
@@ -234,6 +265,9 @@ export const DEFAULT_SETTINGS: SolverSettings = {
 export const LIMITS = {
   maxGuests: 2000,
   maxTables: 300,
+  maxChairs: 3000,
+  maxChairRows: 100,
+  maxChairsPerRow: 60,
   maxConstraints: 2000,
   maxNameLength: 120,
   maxEffort: 5,
