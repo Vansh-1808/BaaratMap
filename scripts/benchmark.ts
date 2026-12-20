@@ -1,12 +1,14 @@
 // Deterministic synthetic benchmark. Writes docs/BENCHMARKS.md + docs/evidence/benchmark.json.
 // Run: npm run benchmark   (numbers depend on the machine; the environment is recorded in the output)
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { solve } from '../shared/solver';
 import { validateAssignment } from '../shared/validate';
 import { planRepair } from '../shared/repair';
 import { applyIncident } from '../shared/incidents';
-import { sampleVenueInput, syntheticInput } from '../tests/fixtures';
+import { versionFromResult, type EventDoc } from '../shared/plan';
+import { walkways } from '../shared/chairs';
+import { chairInput, sampleGuests, sampleVenueInput, syntheticGuests, syntheticInput } from '../tests/fixtures';
 import type { SolveInput } from '../shared/types';
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7];
@@ -16,45 +18,69 @@ const q = (xs: number[], p: number) => {
 };
 const median = (xs: number[]) => q(xs, 0.5);
 
-interface Row { scenario: string; guests: number; runs: number; medianMs: number; p95Ms: number; maxMs: number; complete: string; valid: string; notes: string }
+interface Row { mode: 'Table' | 'Chair'; scenario: string; guests: number; seats: number; runs: number; medianMs: number; maxMs: number; seated: string; complete: string; hard: number; wheelchair: string; families: string; heapMb: number; eventKb: number; planKb: number; timedOut: number }
 const rows: Row[] = [];
-function bench(name: string, make: (seed: number) => SolveInput, seeds = SEEDS) {
+const kb = (o: unknown) => Math.round(new TextEncoder().encode(JSON.stringify(o)).length / 1000);
+function bench(mode: Row['mode'], scenario: string, make: (seed: number) => SolveInput, seeds = SEEDS) {
   const ms: number[] = [];
-  let complete = 0;
-  let valid = 0;
-  let timedOut = 0;
-  let n = 0;
-  let mem = 0;
+  const t = { complete: 0, timedOut: 0, hard: 0, seated: 0, attending: 0, wheel: 0, wheelAll: 0, fam: 0, famAll: 0, heap: 0 };
+  let last: { input: SolveInput; plan: ReturnType<typeof solve> } | undefined;
   for (const seed of seeds) {
     const input = make(seed);
-    n = input.guests.filter((g) => g.rsvp !== 'no').length;
     const t0 = performance.now();
-    const r = solve(input);
+    const plan = solve(input);
     ms.push(performance.now() - t0);
-    mem = Math.max(mem, process.memoryUsage().heapUsed);
-    if (r.status === 'FEASIBLE_COMPLETE') complete++;
-    if (validateAssignment(input, r.assignment).valid) valid++;
-    if (r.meta.timedOut) timedOut++;
+    t.heap = Math.max(t.heap, process.memoryUsage().heapUsed);
+    const v = validateAssignment(input, plan.assignment); // independent check, not the solver's own report
+    const m = v.metrics;
+    if (v.status === 'FEASIBLE_COMPLETE') t.complete++;
+    if (plan.meta.timedOut) t.timedOut++;
+    t.hard += v.hard.length;
+    t.seated += m.assigned;
+    t.attending += m.attending;
+    t.wheel += m.wheelchair.compliant;
+    t.wheelAll += m.wheelchair.total;
+    t.fam += m.families.together;
+    t.famAll += m.families.total;
+    last = { input, plan };
   }
-  rows.push({ scenario: name, guests: n, runs: seeds.length, medianMs: Math.round(median(ms)), p95Ms: Math.round(q(ms, 0.95)), maxMs: Math.round(Math.max(...ms)), complete: `${complete}/${seeds.length}`, valid: `${valid}/${seeds.length}`, notes: `${timedOut ? `${timedOut} hit time budget; ` : ''}heap ≤ ${Math.round(mem / 1e6)} MB` });
+  const { input, plan } = last!;
+  const event: EventDoc = { id: 'e', title: 'Benchmark', venueName: '', date: '', time: '', timezone: 'Asia/Kolkata', revision: 1, input };
+  rows.push({
+    mode, scenario, guests: plan.report.metrics.attending, seats: plan.report.metrics.seatUnitsAvailable, runs: seeds.length,
+    medianMs: Math.round(median(ms)), maxMs: Math.round(Math.max(...ms)),
+    seated: `${((t.seated / t.attending) * 100).toFixed(1)}%`, complete: `${t.complete}/${seeds.length}`, hard: t.hard,
+    wheelchair: `${t.wheel}/${t.wheelAll}`, families: `${t.fam}/${t.famAll} (${((t.fam / t.famAll) * 100).toFixed(0)}%)`,
+    heapMb: Math.round(t.heap / 1e6), eventKb: kb(event), planKb: kb(versionFromResult(event, plan, 1, 'solve')), timedOut: t.timedOut,
+  });
   console.log(rows.at(-1));
 }
 
-bench('T02 synthetic small event', (s) => syntheticInput(100, s));
-bench('T01 original sample + venue (428 attending)', (s) => sampleVenueInput({}, { seed: s }));
-bench('T03 synthetic 1,000 guests', (s) => syntheticInput(1000, s));
-bench('T03 synthetic 2,000 guests (API limit)', (s) => syntheticInput(2000, s), [1, 2, 3]);
+bench('Table', 'T01 sample wedding', (s) => sampleVenueInput({}, { seed: s }));
+bench('Chair', 'T01 sample wedding', (s) => chairInput(sampleGuests(), {}, { seed: s }));
+for (const n of [100, 500, 1000, 1200, 2000]) {
+  const seeds = n >= 2000 ? [1, 2, 3] : [1, 2, 3, 4, 5];
+  bench('Table', `${n.toLocaleString('en')} synthetic guests`, (s) => syntheticInput(n, s), seeds);
+  bench('Chair', `${n.toLocaleString('en')} synthetic guests`, (s) => chairInput(syntheticGuests(n, s), {}, { seed: s }), seeds);
+}
+// cases that must NOT look like a success
+const unverified = (i: SolveInput): SolveInput => (i.seating ? { ...i, seating: { ...i.seating, chairs: { ...i.seating.chairs!, verified: [] } } } : { ...i, tables: i.tables.map((t) => ({ ...t, accessVerified: false })) });
+bench('Table', 'Expected to be incomplete: no space verified', (s) => unverified(sampleVenueInput({}, { seed: s })), [1]);
+bench('Chair', 'Expected to be incomplete: no space verified', (s) => unverified(chairInput(sampleGuests(), {}, { seed: s })), [1]);
+bench('Table', 'Expected to be incomplete: 4 tables too few', (s) => { const i = sampleVenueInput({}, { seed: s }); return { ...i, tables: i.tables.slice(0, 40) }; }, [1]);
+bench('Chair', 'Expected to be incomplete: 40 chairs too few', (s) => chairInput(sampleGuests(), { rows: 16 }, { seed: s }), [1]);
 
 // ---- repair movement on identical inputs ----
-interface Rep { incident: string; minDisruptionMoved: number; maxComfortMoved: number; freshMoved: number; retention: string; status: string; ms: number }
+interface Rep { mode: 'Table' | 'Chair'; incident: string; minDisruptionMoved: number; maxComfortMoved: number; freshMoved: number; retention: string; status: string; ms: number }
 const reps: Rep[] = [];
 const base = sampleVenueInput();
 const pub = solve(base);
-function rep(name: string, next: SolveInput) {
+function rep(name: string, next: SolveInput, mode: Rep['mode'] = 'Table', from = pub.assignment) {
   const t0 = performance.now();
-  const plan = planRepair(next, pub.assignment, { compareFresh: true });
+  const plan = planRepair(next, from, { compareFresh: true });
   const md = plan.options[0];
   reps.push({
+    mode,
     incident: name,
     minDisruptionMoved: md.changes.relocated.length + md.changes.newlyUnseated.length,
     maxComfortMoved: plan.options[1].changes.relocated.length + plan.options[1].changes.newlyUnseated.length,
@@ -83,6 +109,37 @@ rep('T14 heater H3 fails + late family of 3', applyIncident(applyIncident(base, 
   rep('T13 family cancels + an occupied table closes', n);
 }
 
+{
+  const c = chairInput(sampleGuests());
+  const from = solve(c).assignment;
+  const go = (name: string, next: SolveInput) => rep(name, next, 'Chair', from);
+  const used = new Set(c.guests.filter((g) => g.tags.includes('wheelchair')).map((g) => from[g.id]?.slice(2)));
+  const left = walkways(c.seating!.chairs!)[0];
+  go(`Left walkway blocked (${left.spaces.filter((s) => used.has(s)).length} wheelchair users on it)`, applyIncident(c, { kind: 'walkwayBlocked', walkway: 0 }));
+  go('Centre aisle blocked', applyIncident(c, { kind: 'walkwayBlocked', walkway: 1 }));
+  go('Late couple', applyIncident(c, { kind: 'lateGuests', family: 'Late couple', names: ['C1', 'C2'] }));
+  go('Family cancels + late family of 5', applyIncident(applyIncident(c, { kind: 'cancelFamily', family: famOf('Hegde') }), { kind: 'lateGuests', family: 'Late family', names: ['L1', 'L2', 'L3', 'L4', 'L5'] }));
+  go('Heater H1 fails', applyIncident(c, { kind: 'heaterOff', heaterId: 'H1' }));
+  go('Row E (24 chairs) closed', applyIncident(c, { kind: 'rowClosed', row: 4 }));
+}
+
+/** Chrome timings come from `npm run benchmark:browser`, which writes its own evidence file. */
+function chromeTable(): string[] {
+  const file = 'docs/evidence/browser-benchmark.json';
+  if (!existsSync(file)) return [];
+  const d = JSON.parse(readFileSync(file, 'utf8')) as { browser: string; results: Record<string, string | number>[] };
+  return [
+    '## In Chrome (one run each, includes test-tool overhead)',
+    '',
+    `Measured with \`npm run benchmark:browser\` in ${d.browser}. These use a simpler imported guest list than the table above, so the solver times differ.`,
+    '',
+    '| Mode | Guests | Import CSV ms | Find guest in list ms | Solver ms | Generate to result ms | Draw map ms | Find guest on map ms | Seated |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|',
+    ...d.results.map((r) => `| ${r.mode === 'chair' ? 'Chair' : 'Table'} | ${r.guests} | ${r.importMs} | ${r.searchMs} | ${r.solverMs} | ${r.solveAndShowMs} | ${r.mapDrawMs} | ${r.findGuestMs} | ${r.seated} |`),
+    '',
+  ];
+}
+
 const env = `${os.type()} ${os.release()} · ${os.cpus()[0]?.model ?? 'cpu'} ×${os.cpus().length} · Node ${process.version} · ${new Date().toISOString()}`;
 mkdirSync('docs/evidence', { recursive: true });
 writeFileSync('docs/evidence/benchmark.json', JSON.stringify({ env, solve: rows, repair: reps }, null, 2));
@@ -92,23 +149,40 @@ const md = [
   `Environment: ${env}`,
   '',
   'All fixtures are synthetic. These are measurements from one machine, **not** AWS Lambda timings and not guarantees.',
-  'Effort = 2 (default), time budget = 8 s. "Valid" = the independent validator accepted the plan; "complete" = every attending guest seated.',
+  'Effort = 2 (default), time budget = 8 s. "Complete" = every attending guest is seated and the independent validator accepted the plan.',
   '',
-  '## Solve time',
+  '## Table Mode and Chair Mode',
   '',
-  '| Scenario | Attending | Runs (seeds) | Median ms | p95 ms | Max ms | Complete | Valid | Notes |',
-  '|---|---:|---:|---:|---:|---:|---:|---:|---|',
-  ...rows.map((r) => `| ${r.scenario} | ${r.guests} | ${r.runs} | ${r.medianMs} | ${r.p95Ms} | ${r.maxMs} | ${r.complete} | ${r.valid} | ${r.notes} |`),
+  'Same guest lists in both modes. Each plan is checked by the independent validator; "hard violations" is the total over all runs.',
+  'Families count as together in Table Mode when they share one table, and in Chair Mode when they sit in touching chairs (side by side or directly behind). These are different tests, so do not compare the two percentages directly.',
   '',
-  'p95 with ≤7 runs is the maximum observation; treat it as indicative.',
+  '| Mode | Scenario | Attending | Seats | Runs | Median ms | Max ms | Seated | Complete | Hard violations | Wheelchair users in verified spaces | Families together |',
+  '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+  ...rows.map((r) => `| ${r.mode} | ${r.scenario} | ${r.guests} | ${r.seats} | ${r.runs} | ${r.medianMs} | ${r.maxMs} | ${r.seated} | ${r.complete} | ${r.hard} | ${r.wheelchair} | ${r.families} |`),
   '',
+  `Runs that hit the 8 s limit: ${rows.reduce((s, r) => s + r.timedOut, 0)}. The "expected to be incomplete" rows show that the solver leaves guests unseated, and says why, when no safe seat exists.`,
+  '',
+  '## Memory and record size',
+  '',
+  'DynamoDB allows 400 KB per item; the app refuses to save above 380 KB.',
+  '',
+  '| Mode | Scenario | Heap MB | Event record KB | Plan version record KB |',
+  '|---|---|---:|---:|---:|',
+  ...rows.filter((r) => !r.scenario.startsWith('Expected')).map((r) => `| ${r.mode} | ${r.scenario} | ${r.heapMb} | ${r.eventKb} | ${r.planKb} |`),
+  '',
+  '## Browser and AWS Lambda',
+  '',
+  'The times above are Node on one laptop, running the same code as the browser. See `docs/evidence/browser-benchmark.json` for times inside Chrome.',
+  '**AWS Lambda: not measured.** It needs a signed-in account on the deployed app. The seating screen shows the Lambda compute time after each signed-in solve.',
+  '',
+  ...chromeTable(),
   '## Emergency repair vs fresh re-solve (same input, same baseline plan)',
   '',
-  '"Moved" counts previously seated, still-attending guests whose table changed or who lost their seat.',
+  '"Moved" counts previously seated, still-attending guests whose table or chair changed or who lost their seat.',
   '',
-  '| Incident | Min-disruption moved | Max-comfort moved | Fresh re-solve moved | Retention (min-disruption) | Status | Time for both options + fresh (ms) |',
-  '|---|---:|---:|---:|---:|---|---:|',
-  ...reps.map((r) => `| ${r.incident} | ${r.minDisruptionMoved} | ${r.maxComfortMoved} | ${r.freshMoved} | ${r.retention} | ${r.status} | ${r.ms} |`),
+  '| Mode | Incident | Min-disruption moved | Max-comfort moved | Fresh re-solve moved | Retention (min-disruption) | Status | Time for both options + fresh (ms) |',
+  '|---|---|---:|---:|---:|---:|---|---:|',
+  ...reps.map((r) => `| ${r.mode} | ${r.incident} | ${r.minDisruptionMoved} | ${r.maxComfortMoved} | ${r.freshMoved} | ${r.retention} | ${r.status} | ${r.ms} |`),
   '',
   '## Baseline (v1 solver, measured earlier on a Linux machine)',
   '',

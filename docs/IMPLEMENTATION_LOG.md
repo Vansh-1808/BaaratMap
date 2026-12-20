@@ -253,3 +253,14 @@ Scope: only the landing page (`src/steps/WelcomeStep.tsx`) and new landing-only 
 - **Own weddings:** a banner says when a wedding is not saved and offers to keep it. The setting on the home page now takes effect at once in both directions.
 - **Sign-in box:** uses the site's colours and font.
 - **Test fix:** the keyboard test pressed Tab before the app had rendered.
+
+---
+
+## Chair Mode, capacity check and bulk verification (branch `feat/chair-mode`)
+- **Storage:** `input.seating` holds the mode and a compact chair layout. Chairs are derived, with ids such as `c:A12`, so plans, locks, versions, comparisons and exports keep the same guest-to-seat format. Without `seating` an event behaves, and hashes, exactly as before.
+- **Not one-person tables:** families, separation and wheelchair clearance use chair geometry (touching chairs, rows or chair widths apart, clear chairs beside an aisle space). The chair validator does not use the solver.
+- **Never certified by software:** new wheelchair spaces and tables start unverified. Verifying needs a ticked confirmation of a physical check. Changing the aisles clears the verification.
+- **Capacity check:** advice only. Adding rows or tables, or using the suggested layout, happens only when the planner presses the button.
+- **Performance:** 2,000 guests solve in about 3 s (tables) and 4.6 s (chairs) in Node, and the largest record is 262 KB against a 380 KB budget, so the storage design is unchanged. The chair map draws in about 0.1 s in Chrome.
+- **Older backend:** a Lambda result that ignores the chair layout is refused and the browser result is labelled as such.
+- **Not added:** dragging individual chairs, curved rows, and different row lengths (mark chairs unavailable instead).

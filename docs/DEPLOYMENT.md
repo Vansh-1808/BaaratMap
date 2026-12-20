@@ -33,6 +33,8 @@ Status: **deployed** to Amplify Hosting in `us-east-1`: https://main.d1bmjl27zv3
 - [ ] Force a failure (temporarily remove Bedrock access, or turn off networking): the UI says **fallback**, not AWS.
 - [ ] DynamoDB tables (Event / PlanVersion / Invitation) contain items. Invitation items have `tokenHash` only.
 
+- [ ] Switch a wedding to **Chairs in rows**, generate and publish. The run line says **AWS Lambda**, the CloudWatch line has `seatingMode: chair`, and the guest link shows a row and chair.
+
 Known risks on first deploy, in rough order of likelihood:
 - How AppSync delivers `a.json()` arguments (handled: both string and object are accepted).
 - The Cognito owner string format (`sub::username`) used by the `owner` field.
@@ -44,6 +46,12 @@ Known risks on first deploy, in rough order of likelihood:
 3. Guest links use hash routes (`/#/invite/<token>`), so no SPA rewrite rule is needed.
 4. Security headers are set in `customHttp.yml` (`Referrer-Policy: no-referrer`, `nosniff`, `X-Frame-Options: DENY`, no-store on `index.html`).
 5. Re-run the sandbox checklist against the HTTPS URL, then put the URL in the README.
+
+### Chair Mode update
+- **No database migration.** The layout is an optional part of the existing event record. Weddings and published plans saved earlier have no such part and stay in Table Mode.
+- **Deploy the backend and frontend together**, which the normal Amplify Gen 2 branch build does. An older `solve-seating` Lambda does not know about chairs. The app refuses its result, solves in the browser and labels it as a browser run. Saving or publishing chairs to AWS needs the new `plan-ops`.
+- **Rolling back** to a version without Chair Mode is safe for table weddings. Do not open or publish chair weddings with the old version.
+- A Gen 3 preview (`amplify.jsonc`) builds the frontend only.
 
 ## D03 — Operate safely
 - Use synthetic data for the public demo.

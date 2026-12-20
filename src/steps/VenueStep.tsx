@@ -2,6 +2,10 @@ import { useMemo, useState } from 'react';
 import type { Planner } from '../lib/usePlanner';
 import type { SolveInput, Table, Zone } from '../../shared/types';
 import { comfortOf, generateHall, generateVenue, tableXY, isVerifiedAccessible, CELL_W, CELL_H, MARGIN_X, STAGE_H } from '../../shared/venue';
+import { capacityReport } from '../../shared/capacity';
+import { chairGrid, isChairMode, seatLabel, seatsOf, switchMode } from '../../shared/chairs';
+import { AccessSection, accessSpaces, CapacitySection } from '../components/VenueAdvice';
+import { CHAIR_TOOLS, ChairCard, ChairLayoutForm, editLayout, markChair, type ChairTool } from '../components/ChairPanel';
 import { FloorPlan, ZoneLegend } from '../components/FloorPlan';
 import { Icon } from '../components/Icon';
 import { StepHeader, StepFooter, Stat } from '../components/Layout';
@@ -15,11 +19,26 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
   const [panel, setPanel] = useState(true);
   const [layout, setLayout] = useState({ count: input.tables.length, cap: input.tables[0]?.capacity ?? 10, perRow: Math.max(1, ...input.tables.map((t) => t.col + 1)) });
 
-  const table = input.tables.find((t) => t.id === sel) ?? null;
+  const chairMode = isChairMode(input);
+  const seats = seatsOf(input);
+  const [tool, setTool] = useState<ChairTool>('select');
+  const chair = chairMode && sel ? (chairGrid(input.seating!.chairs!).chairs[chairGrid(input.seating!.chairs!).byId.get(sel) ?? -1] ?? null) : null;
+  const pickSeat = (id: string | null) => {
+    const c = chairMode && id ? chairGrid(input.seating!.chairs!).chairs[chairGrid(input.seating!.chairs!).byId.get(id)!] : null;
+    if (c && tool !== 'select') return markChair(P, c, tool);
+    setSel(id);
+    setFeat(null);
+  };
+  const changeMode = (mode: 'table' | 'chair') => {
+    P.updateInput((i) => switchMode(i, mode, capacityReport(i).recommended.chairs));
+    setSel(null);
+    setFeat(null);
+  };
+  const table = chairMode ? null : input.tables.find((t) => t.id === sel) ?? null;
   const feature = venue?.features.find((f) => f.id === feat) ?? null;
   const zones = useMemo(() => {
     const z = { warm: 0, normal: 0, draughty: 0, closed: 0, verified: 0, unverified: 0, seats: 0 };
-    for (const t of input.tables) {
+    for (const t of seats) {
       if (t.active === false) {
         z.closed++;
         continue;
@@ -29,7 +48,7 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
       if (t.accessible) isVerifiedAccessible(t) ? z.verified++ : z.unverified++;
     }
     return z;
-  }, [input.tables, venue]);
+  }, [seats, venue]);
 
   const setTable = (id: string, patch: Partial<Table>) => P.updateInput((i) => ({ ...i, tables: i.tables.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
   const setVenue = (fn: (v: NonNullable<SolveInput['venue']>) => NonNullable<SolveInput['venue']>) => P.updateInput((i) => (i.venue ? { ...i, venue: fn(i.venue) } : i));
@@ -42,7 +61,7 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
       <StepHeader
         id="h-venue"
         title="Venue"
-        sub="Arrange tables and heaters. Each table gets a comfort estimate from heaters and the entrance draught — an estimate, not a temperature."
+        sub={chairMode ? 'Set out rows of chairs facing the stage. Each chair gets a comfort estimate from heaters and the entrance draught. It is an estimate, not a temperature.' : "Arrange tables and heaters. Each table gets a comfort estimate from heaters and the entrance draught — an estimate, not a temperature."}
         actions={
           <button type="button" className="primary" onClick={next}>
             Continue to rules <Icon name="chevronRight" />
@@ -51,8 +70,14 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
       />
 
       <div className="kpis" aria-label="Venue summary">
-        <Stat icon="table" value={input.tables.filter((t) => t.active !== false).length} label="tables" />
-        <Stat value={zones.seats} label="seats" />
+        {chairMode ? (
+          <Stat icon="seating" value={zones.seats} label={`chairs in ${input.seating!.chairs!.rows} rows`} />
+        ) : (
+          <>
+            <Stat icon="table" value={input.tables.filter((t) => t.active !== false).length} label="tables" />
+            <Stat value={zones.seats} label="seats" />
+          </>
+        )}
         <Stat icon="flame" value={zones.warm} label="warm" />
         <Stat value={zones.normal} label="normal" />
         <Stat value={zones.draughty} label="draughty" />
@@ -61,10 +86,32 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
         {zones.unverified > 0 && <Stat icon="alert" value={zones.unverified} label="accessible, not verified" tone="warn" />}
       </div>
 
+      <CapacitySection P={P} />
+      <AccessSection
+        P={P}
+        spaces={accessSpaces(input)}
+        setSpaces={(ids, verified) => {
+          const s = new Set(ids);
+          if (chairMode) editLayout(P, (l) => ({ ...l, verified: verified ? [...l.verified, ...ids] : l.verified.filter((n) => !s.has(n)) }));
+          else P.updateInput((i) => ({ ...i, tables: i.tables.map((t) => (s.has(t.id) ? { ...t, accessVerified: verified } : t)) }));
+        }}
+      />
+
       <div className={`venue-layout ${panel ? '' : 'panel-closed'}`}>
         <div className="map-col">
           <div className="map-toolbar">
-            <button
+            <div className="seg" role="radiogroup" aria-label="Seating type">
+              <button type="button" role="radio" aria-checked={!chairMode} className={chairMode ? '' : 'on'} onClick={() => changeMode('table')}>Tables</button>
+              <button type="button" role="radio" aria-checked={chairMode} className={chairMode ? 'on' : ''} onClick={() => changeMode('chair')}>Chairs in rows</button>
+            </div>
+            {chairMode && (
+              <div className="seg" role="radiogroup" aria-label="When I click a chair">
+                {CHAIR_TOOLS.map((t) => (
+                  <button key={t.k} type="button" role="radio" aria-checked={tool === t.k} className={tool === t.k ? 'on' : ''} onClick={() => setTool(t.k)}>{t.label}</button>
+                ))}
+              </div>
+            )}
+            {!chairMode && <button
               type="button"
               className="secondary small"
               onClick={() =>
@@ -81,7 +128,7 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
               }
             >
               <Icon name="plus" size={16} /> Table
-            </button>
+            </button>}
             {venue ? (
               <button
                 type="button"
@@ -115,14 +162,11 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
             </button>
           </div>
           <FloorPlan
-            tables={input.tables}
+            tables={seats}
             venue={venue}
             mode="edit"
             selected={sel}
-            onSelect={(id) => {
-              setSel(id);
-              setFeat(null);
-            }}
+            onSelect={pickSeat}
             selectedFeature={feat}
             onSelectFeature={(id) => {
               setFeat(id);
@@ -133,7 +177,7 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
             showRadius={radius}
             ariaLabel="Editable venue floor plan"
           />
-          <ZoneLegend />
+          <ZoneLegend chairs={chairMode} />
         </div>
 
         <aside className="inspector" id="venue-panel" aria-label="Details" hidden={!panel}>
@@ -183,6 +227,16 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
               </button>
             </div>
           )}
+          {chair && (
+            <div className="card">
+              <h2>{seatLabel(chair.id, seats)}</h2>
+              {venue && chair.active !== false && <Comfort t={chair} v={venue} />}
+              <ChairCard P={P} chair={chair} who={(() => {
+                const gid = P.latest && Object.keys(P.latest.assignment).find((k) => P.latest!.assignment[k] === chair.id);
+                return gid ? input.guests.find((g) => g.id === gid)?.name : undefined;
+              })()} />
+            </div>
+          )}
           {feature && (
             <div className="card">
               <h2>{feature.label ?? feature.id}</h2>
@@ -203,14 +257,15 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
               )}
             </div>
           )}
-          {!table && !feature && (
+          {!table && !chair && !feature && (
             <div className="card hint-card">
               <Icon name="info" />
-              <p>Select a table or heater on the map to edit it. Drag to move, or use the arrow keys after selecting.</p>
+              <p>{chairMode ? 'Select a chair or heater on the map to edit it, or use the buttons above the map to mark many chairs. Heaters and the entrance can be dragged.' : 'Select a table or heater on the map to edit it. Drag to move, or use the arrow keys after selecting.'}</p>
             </div>
           )}
 
-          <details className="card">
+          {chairMode && <ChairLayoutForm P={P} />}
+          {!chairMode && <details className="card">
             <summary>Rebuild layout</summary>
             <p className="small">Replaces all tables with a generated grid. Heaters are re-placed. Existing plans become out of date.</p>
             <div className="grid3">
@@ -230,7 +285,7 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
               Rebuild
             </button>
             <p className="small muted">New accessible tables start <b>unverified</b>.</p>
-          </details>
+          </details>}
 
           <details className="card">
             <summary>Seating settings</summary>

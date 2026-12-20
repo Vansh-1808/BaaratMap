@@ -7,6 +7,7 @@ import type { SolveInput, SolveResult } from '../../shared/types';
 import type { RepairPlan } from '../../shared/repair';
 import type { FixPatch, FixSimulation } from '../../shared/conflicts';
 import { cloudSolveRaw, setStatus } from './cloud';
+import { isChairId, isChairMode } from '../../shared/chairs';
 import { SolveInputSchema } from '../../shared/schema';
 
 let worker: Worker | null = null;
@@ -74,6 +75,8 @@ export async function runSolve(input: SolveInput, useCloud: boolean): Promise<So
       if (!r.ok) throw new Error((r.errors ?? ['Cloud solver rejected the input']).join('; '));
       if (!looksLikeResult(r.result)) throw new Error('Unexpected response shape from the cloud solver');
       const result = r.result;
+      // An older backend would ignore the chair layout and seat people at tables. Never show that as an AWS result.
+      if (isChairMode(input) && Object.values(result.assignment).some((id) => !isChairId(id))) throw new Error('The deployed AWS solver does not support Chair Mode yet. Redeploy the backend.');
       result.meta.roundTripMs = r.roundTripMs;
       setStatus({ state: 'cloud-ok', detail: `Solved on AWS Lambda (${result.meta.computeMs} ms compute, ${r.roundTripMs} ms round trip)`, correlationId: r.correlationId, serverMs: r.serverMs, roundTripMs: r.roundTripMs });
       return { result, engine: 'aws-lambda', roundTripMs: r.roundTripMs };

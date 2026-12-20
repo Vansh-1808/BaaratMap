@@ -23,10 +23,12 @@ export function fnv64(s: string): string {
 }
 
 /** Hash of everything that affects a plan. Any edit to guests, RSVPs, tables, venue, rules or settings changes it. */
-export function inputHash(input: { guests: unknown; tables: unknown; constraints: unknown; settings: unknown; venue?: unknown }): string {
-  const { guests, tables, constraints, settings, venue } = input;
+export function inputHash(input: { guests: unknown; tables: unknown; constraints: unknown; settings: unknown; venue?: unknown; seating?: { mode: string; chairs?: unknown } }): string {
+  const { guests, tables, constraints, settings, venue, seating } = input;
   const s = settings as Record<string, unknown>;
   // seed/effort/maxMs/mode change how we search, not what a valid plan is.
   const { seed: _s, effort: _e, maxMs: _m, mode: _mo, ...semantic } = s ?? {};
-  return fnv64(stableStringify({ guests, tables, constraints, settings: semantic, venue: venue ?? null }));
+  // Chair layout counts only while it is in use, so every Table Mode hash is the same as before Chair Mode existed.
+  const chair = seating?.mode === 'chair' ? { chairs: seating.chairs } : {};
+  return fnv64(stableStringify({ guests, tables, constraints, settings: semantic, venue: venue ?? null, ...chair }));
 }

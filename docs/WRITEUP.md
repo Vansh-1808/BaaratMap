@@ -22,6 +22,8 @@ Shaadi Seating Solver keeps the people most at risk (elderly and wheelchair user
 
 ## Design and usability
 - A six-step guided flow and one-click **sample wedding**.
+- **Tables or chairs in rows**: the same editor, rules, repairs and guest links work for a seated meal and for a ceremony facing the mandap.
+- A **capacity check** that warns about missing seats and wheelchair spaces before planning, and **bulk verification** that asks the planner to confirm a physical check.
 - An interactive **winter comfort map** with heaters, draught and verified-access markers.
 - **Draft rule cards** with an ambiguity picker: "Dadi" alone is never guessed.
 - **Conflict cards** with fixes that are simulated before applying, and venue fixes that require an on-site confirmation.
@@ -33,11 +35,11 @@ Shaadi Seating Solver keeps the people most at risk (elderly and wheelchair user
 - **Independent validator:** every plan, including manual edits and plans sent by clients, is checked by code separate from the optimizer. Only complete, current, valid plans publish.
 - **Explicit statuses:** complete / incomplete / no plan / invalid / timeout. Unseated guests carry a **proven** or **heuristic** reason.
 - **Measured** on synthetic fixtures (local machine, not AWS):
-  - the 428-guest sample: 428/428 seated, median 0.49 s
-  - 1,000 guests: median 0.67 s
+  - the 428-guest sample: 428/428 seated, median 0.36 s at tables, 1.28 s in chairs
+  - 2,000 guests: median 2.97 s at tables, 4.56 s in chairs, all complete and valid
   - blocked accessible aisle: **3 moves vs 105** for the original repair and **400** for a fresh re-solve
   - seven wedding-day incidents: **0–9 moves** (97.8–100% kept their table) vs 380–418 for a re-solve
-- **Tests:** 123 unit/integration tests, the original regression suite and 15 end-to-end browser tests pass. They cover owner isolation, publish protection, stale-plan blocking, token scoping, CSV injection, Hinglish rules and the full sample → publish → QR → emergency → republish journey.
+- **Tests:** 164 unit/integration tests, the original regression suite and 19 end-to-end browser tests pass. They cover owner isolation, publish protection, stale-plan blocking, token scoping, CSV injection, Hinglish rules and the full sample → publish → QR → emergency → republish journey.
 
 ## AI coding tools
 Claude Code (Anthropic) was used to write, test and review code. At run time the app uses Amazon Bedrock (Nova Lite) to read seating wishes; every rule it drafts needs the planner's approval.

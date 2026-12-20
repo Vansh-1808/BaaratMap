@@ -1,3 +1,4 @@
+import { seatsOf } from '../shared/chairs';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { usePlanner } from './lib/usePlanner';
 import { cloudBackend, keepOwnWeddings, localBackend, type PlannerBackend } from './lib/backend';
@@ -107,7 +108,7 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
       case 'guests':
         return i.guests.some((g) => g.rsvp !== 'no');
       case 'venue':
-        return visited.has('venue') && i.tables.some((t) => t.active !== false);
+        return visited.has('venue') && seatsOf(i).some((t) => t.active !== false);
       case 'rules':
         return visited.has('rules');
       case 'seating':
@@ -202,7 +203,7 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
             {step === 'guests' && <GuestsStep P={P} next={() => go(1)} />}
             {step === 'venue' && <VenueStep P={P} next={() => go(1)} back={() => go(-1)} />}
             {step === 'rules' && <RulesStep P={P} next={() => go(1)} back={() => go(-1)} useCloud={props.backend.mode === 'cloud'} />}
-            {step === 'seating' && <SeatingStep P={P} next={() => go(1)} back={() => go(-1)} useCloud={props.backend.mode === 'cloud'} />}
+            {step === 'seating' && <SeatingStep P={P} next={() => go(1)} back={() => go(-1)} useCloud={props.backend.mode === 'cloud'} openVenue={() => setStep('venue')} />}
             {step === 'publish' && <PublishStep P={P} next={() => go(1)} back={() => go(-1)} />}
             {step === 'day' && <DayStep P={P} goPublish={() => setStep('publish')} back={() => go(-1)} />}
           </main>

@@ -6,6 +6,7 @@
 import type { SolveInput, SolveResult } from './types';
 import { solve } from './solver';
 import { diffAssignments, type ChangeSet } from './plan';
+import { isChairMode } from './chairs';
 
 export interface RepairOption {
   key: 'minDisruption' | 'maxComfort';
@@ -32,6 +33,7 @@ export function planRepair(
   opts: { compareFresh?: boolean; solver?: (i: SolveInput, start?: Record<string, string>) => SolveResult } = {},
 ): RepairPlan {
   const run = opts.solver ?? solve;
+  const chair = isChairMode(newInput);
   const mk = (key: RepairOption['key'], label: string, start?: Record<string, string>): RepairOption => {
     const result = run({ ...newInput, previous: baseline, settings: { ...newInput.settings, mode: key } }, start);
     const changes = diffAssignments(baseline, result.assignment, newInput.guests, newInput.settings.includeMaybe);
@@ -39,7 +41,7 @@ export function planRepair(
     const st = m.stability;
     const summary =
       `${m.assigned}/${m.attending} seated · ${changes.relocated.length} moved · ${changes.newlyUnseated.length} lost their seat` +
-      (st?.retentionRate != null ? ` · ${(st.retentionRate * 100).toFixed(1)}% kept their table` : '') +
+      (st?.retentionRate != null ? ` · ${(st.retentionRate * 100).toFixed(1)}% kept their ${chair ? 'chair' : 'table'}` : '') +
       ` · ${m.elders.warm}/${m.elders.total} elders warm · ${m.families.together}/${m.families.total} families together`;
     return { key, label, result, changes, summary };
   };
@@ -76,7 +78,7 @@ export function planRepair(
   }
   if (!publishable) {
     const left = Math.min(minD.result.unseated.length, maxC.result.unseated.length);
-    why = `Neither option can be published yet: ${plural(left, 'guest has', 'guests have')} no seat. Open another table or add seats, then preview again.`;
+    why = `Neither option can be published yet: ${plural(left, 'guest has', 'guests have')} no seat. ${chair ? 'Add a row or reopen chairs' : 'Open another table or add seats'}, then preview again.`;
   }
 
   let fresh: RepairPlan['fresh'];

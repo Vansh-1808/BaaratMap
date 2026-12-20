@@ -1,12 +1,14 @@
 {
   "config": {
     "argv": [
-      "/opt/node22/bin/node",
-      "/home/claude/shaadi-seating-solver/node_modules/.bin/playwright",
-      "test"
+      "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+      "/Users/rangarajansampath/Desktop/WINTERHACKS/node_modules/.bin/playwright",
+      "test",
+      "--trace",
+      "off"
     ],
-    "configFile": "/home/claude/shaadi-seating-solver/playwright.config.ts",
-    "rootDir": "/home/claude/shaadi-seating-solver/tests/e2e",
+    "configFile": "/Users/rangarajansampath/Desktop/WINTERHACKS/playwright.config.ts",
+    "rootDir": "/Users/rangarajansampath/Desktop/WINTERHACKS/tests/e2e",
     "failOnFlakyTests": false,
     "forbidOnly": false,
     "fullyParallel": false,
@@ -22,7 +24,7 @@
     "preserveOutput": "always",
     "projects": [
       {
-        "outputDir": "/home/claude/shaadi-seating-solver/test-results",
+        "outputDir": "/Users/rangarajansampath/Desktop/WINTERHACKS/test-results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -30,7 +32,7 @@
         },
         "id": "",
         "name": "",
-        "testDir": "/home/claude/shaadi-seating-solver/tests/e2e",
+        "testDir": "/Users/rangarajansampath/Desktop/WINTERHACKS/tests/e2e",
         "testIgnore": [],
         "testMatch": [
           "**/*.@(spec|test).?(c|m)[jt]s?(x)"
@@ -42,21 +44,21 @@
       {
         "grep": {},
         "grepInvert": null,
-        "outputDir": "/home/claude/shaadi-seating-solver/test-results",
+        "outputDir": "/Users/rangarajansampath/Desktop/WINTERHACKS/test-results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
           "actualWorkers": 1
         },
         "name": "",
-        "testDir": "/home/claude/shaadi-seating-solver/tests/e2e",
-        "snapshotDir": "/home/claude/shaadi-seating-solver/tests/e2e",
+        "testDir": "/Users/rangarajansampath/Desktop/WINTERHACKS/tests/e2e",
+        "snapshotDir": "/Users/rangarajansampath/Desktop/WINTERHACKS/tests/e2e",
         "testIgnore": [],
         "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
         "timeout": 120000,
         "use": {
           "baseURL": "http://localhost:4173",
-          "trace": "retain-on-failure",
+          "trace": "off",
           "screenshot": "only-on-failure",
           "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36",
           "viewport": {
@@ -72,7 +74,7 @@
             "height": 1080
           },
           "launchOptions": {
-            "executablePath": "/usr/bin/google-chrome",
+            "executablePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             "args": [
               "--no-sandbox"
             ]
@@ -116,6 +118,150 @@
   },
   "suites": [
     {
+      "title": "chairs.spec.ts",
+      "file": "chairs.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "chair mode: layout, bulk verification, plan, publish, guest link and replanning",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6738,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-20T14:00:05.989Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4dd21b4236d24754f6f5-732702a0349545763506",
+          "file": "chairs.spec.ts",
+          "line": 20,
+          "column": 1
+        },
+        {
+          "title": "switching to chairs and back keeps the tables, and the table plan stays current",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1676,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-20T14:00:13.417Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4dd21b4236d24754f6f5-b2e125fe2d312b2abf71",
+          "file": "chairs.spec.ts",
+          "line": 87,
+          "column": 1
+        },
+        {
+          "title": "marking chairs, shaping the block and moving by keyboard",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1049,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-20T14:00:15.096Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4dd21b4236d24754f6f5-b10190bb265a816d7f84",
+          "file": "chairs.spec.ts",
+          "line": 103,
+          "column": 1
+        },
+        {
+          "title": "table mode: bulk un-verify and re-verify",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1096,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-20T14:00:16.146Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4dd21b4236d24754f6f5-3f4dcc6d5423542e8d3a",
+          "file": "chairs.spec.ts",
+          "line": 129,
+          "column": 1
+        }
+      ]
+    },
+    {
       "title": "journey.spec.ts",
       "file": "journey.spec.ts",
       "column": 0,
@@ -137,12 +283,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 13880,
+                  "duration": 5679,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:44:44.668Z",
+                  "startTime": "2026-12-20T14:00:17.248Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -179,12 +325,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1872,
+                  "duration": 1457,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:44:58.685Z",
+                  "startTime": "2026-12-20T14:00:22.934Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -213,12 +359,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1930,
+                  "duration": 1834,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:00.560Z",
+                  "startTime": "2026-12-20T14:00:24.392Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -247,12 +393,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1911,
+                  "duration": 1937,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:02.495Z",
+                  "startTime": "2026-12-20T14:00:26.229Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -262,7 +408,7 @@
           ],
           "id": "373fb75b781aed161569-06add0f8b55a27c1a621",
           "file": "safety.spec.ts",
-          "line": 36,
+          "line": 37,
           "column": 1
         },
         {
@@ -281,12 +427,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 2932,
+                  "duration": 2046,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:04.411Z",
+                  "startTime": "2026-12-20T14:00:28.169Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -296,7 +442,7 @@
           ],
           "id": "373fb75b781aed161569-22bc5adc3443bb00074e",
           "file": "safety.spec.ts",
-          "line": 53,
+          "line": 56,
           "column": 1
         },
         {
@@ -315,12 +461,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 296,
+                  "duration": 267,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:07.349Z",
+                  "startTime": "2026-12-20T14:00:30.217Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -330,7 +476,7 @@
           ],
           "id": "373fb75b781aed161569-56c56efa6574624dc408",
           "file": "safety.spec.ts",
-          "line": 73,
+          "line": 76,
           "column": 1
         },
         {
@@ -349,12 +495,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 557,
+                  "duration": 497,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:07.654Z",
+                  "startTime": "2026-12-20T14:00:30.487Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -364,7 +510,7 @@
           ],
           "id": "373fb75b781aed161569-ba37e134ebe0d532e3a7",
           "file": "safety.spec.ts",
-          "line": 80,
+          "line": 83,
           "column": 1
         },
         {
@@ -383,12 +529,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1590,
+                  "duration": 1385,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:08.216Z",
+                  "startTime": "2026-12-20T14:00:30.986Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -398,7 +544,75 @@
           ],
           "id": "373fb75b781aed161569-87fbc89481739a6174a7",
           "file": "safety.spec.ts",
-          "line": 93,
+          "line": 96,
+          "column": 1
+        },
+        {
+          "title": "own wedding: warns that it is not saved, and keeps it after the planner agrees",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 941,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-20T14:00:32.375Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "373fb75b781aed161569-0f8361a1d773ba5f6be1",
+          "file": "safety.spec.ts",
+          "line": 107,
+          "column": 1
+        },
+        {
+          "title": "CSV import: \"Guest Name\" with semicolons works, and an Excel file is refused",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 528,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-20T14:00:33.317Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "373fb75b781aed161569-0968e67c3d4b7942cc10",
+          "file": "safety.spec.ts",
+          "line": 119,
           "column": 1
         }
       ]
@@ -425,12 +639,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1507,
+                  "duration": 1424,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:09.817Z",
+                  "startTime": "2026-12-20T14:00:33.851Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -459,12 +673,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1678,
+                  "duration": 1525,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:11.332Z",
+                  "startTime": "2026-12-20T14:00:35.277Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -493,12 +707,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 1808,
+                  "duration": 1571,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:13.016Z",
+                  "startTime": "2026-12-20T14:00:36.804Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -527,12 +741,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 778,
+                  "duration": 530,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:14.831Z",
+                  "startTime": "2026-12-20T14:00:38.377Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -561,12 +775,12 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 949,
+                  "duration": 633,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-18T11:45:15.612Z",
+                  "startTime": "2026-12-20T14:00:38.909Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -576,7 +790,7 @@
           ],
           "id": "99cce085edeae8edda86-4ea26049995052a23648",
           "file": "ux.spec.ts",
-          "line": 40,
+          "line": 41,
           "column": 1
         }
       ]
@@ -584,9 +798,9 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-18T11:44:43.836Z",
-    "duration": 32815.634999999995,
-    "expected": 13,
+    "startTime": "2026-12-20T14:00:04.750Z",
+    "duration": 35056.581000000006,
+    "expected": 19,
     "skipped": 0,
     "unexpected": 0,
     "flaky": 0

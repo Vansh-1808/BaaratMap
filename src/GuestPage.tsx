@@ -64,6 +64,9 @@ export function GuestPage({ token }: { token: string }) {
 }
 
 function GuestCard({ d }: { d: GuestViewData }) {
+  const chairs = !!d.map.rows;
+  // Chair Mode: one set of directions per row, not one per person
+  const rowOf = (id: string) => d.guests.find((g) => g.tableId === id)?.row;
   const tables = [...new Set(d.guests.map((g) => g.tableId).filter((x): x is string => !!x))];
   const date = d.date ? new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const single = tables.length === 1;
@@ -81,22 +84,22 @@ function GuestCard({ d }: { d: GuestViewData }) {
       <div className="invite-rule" aria-hidden />
       {single && tableName ? (
         <div className="invite-table">
-          <span className="invite-label">Your table</span>
+          <span className="invite-label">{chairs ? 'Your chair' : 'Your table'}</span>
           <b className="table-name">{tableName}</b>
         </div>
       ) : (
-        <span className="invite-label center">Your tables</span>
+        <span className="invite-label center">{chairs ? 'Your chairs' : 'Your tables'}</span>
       )}
-      <ul className="guest-tables" aria-label="Guests and tables">
+      <ul className="guest-tables" aria-label={chairs ? 'Guests and chairs' : 'Guests and tables'}>
         {d.guests.map((g, k) => (
           <li key={k}>
             <span>{g.name}</span>
-            {single ? <span className="muted small">{g.table ? 'seated together' : 'seat to be confirmed'}</span> : <b className="table-name small-table">{g.table ?? 'To be confirmed'}</b>}
+            {single && !chairs ? <span className="muted small">{g.table ? 'seated together' : 'seat to be confirmed'}</span> : <b className="table-name small-table">{g.table ?? 'To be confirmed'}</b>}
           </li>
         ))}
       </ul>
       <div className="invite-directions">
-        {tables.slice(0, 4).map((tid) => {
+        {(chairs ? tables.filter((t, k) => tables.findIndex((x) => rowOf(x) === rowOf(t)) === k) : tables).slice(0, 4).map((tid) => {
           const g = d.guests.find((x) => x.tableId === tid && x.directions);
           return g ? (
             <p key={tid} className="directions"><Icon name="arrowRight" size={16} /> {g.directions}</p>
@@ -108,7 +111,7 @@ function GuestCard({ d }: { d: GuestViewData }) {
             <p key={k} className="directions access"><Icon name="wheelchair" size={16} /> {g.name}: {g.table} has a step-free route and wheelchair space. Staff at the entrance can guide you.</p>
           ))}
       </div>
-      <svg viewBox={`0 0 ${d.map.width} ${d.map.height}`} className="guest-map" role="img" aria-label={`Venue map with your table${tables.length > 1 ? 's' : ''} highlighted`}>
+      <svg viewBox={`0 0 ${d.map.width} ${d.map.height}`} className="guest-map" role="img" aria-label={`Venue map with your ${chairs ? 'chair' : 'table'}${tables.length > 1 ? 's' : ''} highlighted`}>
         <rect width={d.map.width} height={d.map.height} className="fp-floor" />
         {d.map.stage && <rect x={d.map.stage.x} y={d.map.stage.y} width={d.map.stage.w} height={d.map.stage.h} rx={10} className="fp-stage" />}
         {d.map.stage && <text x={d.map.stage.x + d.map.stage.w / 2} y={d.map.stage.y + d.map.stage.h / 2 + 8} textAnchor="middle" className="fp-stage-label">STAGE</text>}
@@ -118,7 +121,14 @@ function GuestCard({ d }: { d: GuestViewData }) {
             <text x={d.map.entrance.x} y={d.map.entrance.y - 13} textAnchor="middle" className="fp-entrance-label">Entrance</text>
           </g>
         )}
-        {d.map.tables.map((t) => {
+        {d.map.rows?.map((r, k) => (
+          <g key={k}>
+            <rect x={r.x} y={r.y - 13} width={r.w} height={26} rx={6} className="guest-row" />
+            {r.x < 130 && <text x={r.x - 24} y={r.y + 8} textAnchor="middle" className="fp-row-label">{r.label}</text>}
+          </g>
+        ))}
+        {chairs && d.map.tables.map((t) => <rect key={t.id} x={t.x - 13} y={t.y - 15} width={26} height={30} rx={6} className="guest-mine chair" />)}
+        {!chairs && d.map.tables.map((t) => {
           const mine = tables.includes(t.id);
           return (
             <g key={t.id} transform={`translate(${t.x},${t.y})`}>

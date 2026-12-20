@@ -28,7 +28,9 @@ export const handler = async (event: AppSyncEvent, context: { awsRequestId: stri
   log('solve', {
     correlationId,
     guests: input.guests.length,
+    seatingMode: input.seating?.mode ?? 'table',
     tables: input.tables.length,
+    chairs: input.seating?.mode === 'chair' ? input.seating.chairs!.rows * input.seating.chairs!.perRow : undefined,
     rules: input.constraints.length,
     mode: result.meta.mode,
     status: result.status,

@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Table, Venue } from '../../shared/types';
 import { comfortOf, isVerifiedAccessible, tableXY } from '../../shared/venue';
+import { isChairId, type Chair } from '../../shared/chairs';
+import { ChairBlock } from './ChairBlock';
 import { Icon } from './Icon';
 
 export interface TableBadge {
@@ -90,6 +92,7 @@ export function FloorPlan(p: Props) {
     }
   };
 
+  const chairs = p.tables.length > 0 && isChairId(p.tables[0].id);
   const pos = (t: Table) => (drag?.kind === 'table' && drag.id === t.id ? { x: drag.x, y: drag.y } : tableXY(t));
   const fpos = (f: { id: string; x: number; y: number }) => (drag?.kind === 'feature' && drag.id === f.id ? { x: drag.x, y: drag.y } : f);
 
@@ -187,7 +190,8 @@ export function FloorPlan(p: Props) {
               })}
             </>
           )}
-          {p.tables.map((t) => {
+          {chairs && <ChairBlock chairs={p.tables as Chair[]} venue={p.venue} selected={p.selected} onSelect={p.onSelect} occupancy={p.occupancy} highlight={p.highlight} highlightLabel={p.highlightLabel} />}
+          {!chairs && p.tables.map((t) => {
             const { x, y } = pos(t);
             const active = t.active !== false;
             const c = p.venue ? comfortOf(t, p.venue) : null;
@@ -237,7 +241,21 @@ export function FloorPlan(p: Props) {
   );
 }
 
-export function ZoneLegend() {
+export function ZoneLegend({ chairs }: { chairs?: boolean }) {
+  if (chairs)
+    return (
+      <ul className="legend" aria-label="Map legend">
+        <li><span className="sw warm" /> Warm</li>
+        <li><span className="sw normal" /> Normal</li>
+        <li><span className="sw cold" /> Draughty</li>
+        <li><span className="sw taken" /> Someone sits here</li>
+        <li><b>♿</b> verified wheelchair space</li>
+        <li><b>♿?</b> not yet verified</li>
+        <li><b>R</b> reserved</li>
+        <li><b>✕</b> unavailable</li>
+        <li><span className="sw heat" /> heater reach</li>
+      </ul>
+    );
   return (
     <ul className="legend" aria-label="Map legend">
       <li><span className="sw warm" /> Warm</li>

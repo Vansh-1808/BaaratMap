@@ -100,3 +100,38 @@ Environment: macOS, Apple M1 Pro, Node 26.10.0, installed Chrome. No AWS account
 | Build with a placeholder `amplify_outputs.json` (the hosted situation) | a guest link made without signing in opens its table; the sign-in box uses the site's colours |
 | Benchmarks | re-measured, see `BENCHMARKS.md` |
 | Signed-in path on AWS | not tested |
+
+---
+
+## Chair Mode, capacity check and bulk verification — results (2026-12-20)
+Environment: macOS, Apple M1 Pro, Node 26.10.0, installed Chrome, local demo mode.
+
+| Check | Before | After |
+|---|---|---|
+| `npm run typecheck` (app and Amplify backend) | pass | pass |
+| Legacy regression suite | all passed | all passed |
+| Vitest | 123/123 | 164/164 |
+| Playwright E2E | 15/15 | 19/19 |
+| Production build | pass | pass |
+| `npm audit --omit=dev` | not run | 0 vulnerabilities |
+
+| Scenario | Table Mode | Chair Mode | Where |
+|---|---|---|---|
+| Wedding from sample to publish and guest link | pass | pass | `journey.spec.ts`, `chairs.spec.ts` |
+| Same CSV imported again keeps ids | pass | pass | `review-fixes`, `chair-mode` |
+| Too few seats: clear warning, nothing unsafe | pass | pass | `chair-mode`, `capacity-apply`, benchmark |
+| Unverified spaces are never used | pass | pass | `chair-mode`, `chairs.spec.ts` |
+| Families together, keep-apart respected | pass | pass | `chair-mode`, legacy suite |
+| Late guest, blocked aisle, heater failure | pass | pass | benchmark, `chair-mode` |
+| Other users refused, rollback keeps history | pass | pass | `chair-mode`, cloud operation tests |
+| Cloud failure falls back and is labelled as browser | not repeated | pass | `cloud-fallback` |
+| Switching to chairs and back | tables and plan unchanged | | `chairs.spec.ts` |
+
+### AWS
+| Check | Result |
+|---|---|
+| Hosted site loads; an unknown invitation link is refused | pass (in a browser, 20 Dec 2026) |
+| `createEvent` routing | covered by handler tests only; not confirmed on the deployed backend |
+| Lambda handlers run locally, including refusing a caller with no identity | pass |
+| Cognito sign-in, DynamoDB saves, solve Lambda, Bedrock, CloudWatch on the deployed app | **not tested**: needs a signed-in account |
+| Lambda solve times | **not measured** |

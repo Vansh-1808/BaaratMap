@@ -5,7 +5,7 @@
 export const BENCH = {
   sampleGuests: 428, // T01: 428 attending, 7/7 runs complete & valid
   sampleRuns: 7,
-  solveMedianMs: 487, // T01 median solve time, browser/Node on one machine
+  solveMedianMs: 364, // T01 median solve time, browser/Node on one machine
   largestGuests: 2000, // T03: 2,000 guests, 3/3 runs complete & valid
   emergency: {
     // T09: an occupied accessible table loses its step-free route

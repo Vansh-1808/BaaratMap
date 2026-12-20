@@ -310,6 +310,26 @@ select.rsvp.no { background-color: var(--line-2); color: var(--muted); }
 .fp-ring { fill: none; stroke: var(--gold); stroke-width: 5; }
 .fp-table:focus, .fp-feature:focus { outline: none; }
 .fp-table:focus-visible .fp-disc { stroke: var(--gold); stroke-width: 6; }
+/* ---------- chair mode ---------- */
+.fp-chair { cursor: pointer; }
+.fp-chair rect { stroke: #c4b6a5; stroke-width: 1.2; }
+.fp-chair text { font: 500 10px var(--sans); fill: #4f433d; pointer-events: none; }
+.fp-chair text.fp-chair-wc { font-size: 12px; }
+.fp-chair.taken rect { stroke: var(--burgundy); stroke-width: 2.4; }
+.fp-chair.taken text { font-weight: 700; fill: var(--burgundy-700); }
+.fp-chair.held rect, .fp-chair.closed rect { stroke-dasharray: 3 3; }
+.fp-chair.hl rect { stroke: var(--gold); stroke-width: 5; }
+.fp-chair:hover rect, .fp-chair.sel rect { stroke: var(--burgundy); stroke-width: 4; }
+.fp-chair:focus { outline: none; }
+.fp-chair:focus-visible rect { stroke: var(--gold); stroke-width: 5; }
+.fp-row-label { font: 600 17px var(--sans); fill: #3b302b; }
+.chair-form { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.legend .sw.taken { background: var(--zone-warm); border: 2px solid var(--burgundy); }
+.guest-row { fill: #efe7db; stroke: #d9cdbd; }
+.guest-mine.chair { stroke-width: 3; }
+.access-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; max-height: 220px; overflow: auto; }
+.seat-list li.current { background: var(--gold-50); }
+.roster-tables ul { list-style: none; margin: 0; padding: 0; }
 .fp-name { font: 600 17px var(--sans); fill: #3b302b; pointer-events: none; }
 .fp-occ { font: 500 15px var(--sans); fill: #4f433d; pointer-events: none; font-variant-numeric: tabular-nums; }
 .fp-icons { font: 600 13px var(--sans); fill: #4f433d; pointer-events: none; }

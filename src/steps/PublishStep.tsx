@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import type { Planner } from '../lib/usePlanner';
 import { diffAssignments, isStale, publishCheck, type PlanVersion } from '../../shared/plan';
 import { csvRow } from '../../shared/csv';
+import { isChairMode, parseChair, rowLabel, seatLabel, seatsOf } from '../../shared/chairs';
 import { seatUnitsOf } from '../../shared/units';
 import { Modal, StatusPill, Empty } from '../components/common';
 import { Icon } from '../components/Icon';
@@ -17,6 +18,18 @@ export const inviteUrl = (token: string) => `${location.origin}${location.pathna
 export function exportRosterCsv(title: string, v: PlanVersion, staffFields: boolean) {
   const byId = new Map(v.input.guests.map((g) => [g.id, g]));
   const state = v.state === 'published' ? 'PUBLISHED' : 'DRAFT';
+  if (isChairMode(v.input)) {
+    const rows = [csvRow(['event', 'version', 'plan_state', 'plan_status', 'row', 'chair', 'seat', 'guest', 'family', 'seat_units', ...(staffFields ? ['needs'] : [])])];
+    const line = (gid: string, sid?: string) => {
+      const g = byId.get(gid);
+      const p = sid ? parseChair(sid) : null;
+      if (g) rows.push(csvRow([title, v.versionNo, state, v.status, p ? rowLabel(p.row) : '', p ? p.col + 1 : '', sid ? sid.slice(2) : 'UNSEATED', g.name, g.family, seatUnitsOf(g, v.input.settings), ...(staffFields ? [g.tags.filter((x) => x === 'wheelchair' || x === 'elder').join(';')] : [])]));
+    };
+    const key = (sid: string) => parseChair(sid)!.row * 1000 + parseChair(sid)!.col;
+    for (const [gid, sid] of Object.entries(v.assignment).filter(([, s]) => parseChair(s)).sort((a, b) => key(a[1]) - key(b[1]))) line(gid, sid);
+    for (const u of v.report.unseated) line(u.guestId);
+    return download(`seating-v${v.versionNo}-${state}.csv`, rows.join('\n'), 'text/csv');
+  }
   const lines = [csvRow(['event', 'version', 'plan_state', 'plan_status', 'table_id', 'table', 'guest', 'family', 'seat_units', ...(staffFields ? ['needs'] : [])])];
   const tables = [...v.input.tables].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   for (const t of tables) {
@@ -128,11 +141,11 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
       <div className="card links-card">
         <div className="card-head"><h2>Guest links & QR codes</h2></div>
         {!pub ? (
-          <p className="muted">Publish a plan first. Then each household gets a private link and QR code showing only their own table.</p>
+          <p className="muted">Publish a plan first. Then each household gets a private link and QR code showing only their own {isChairMode(ev.input) ? 'chairs' : 'table'}.</p>
         ) : (
           <>
             <p className="small">
-              Each household gets a private link that shows only their own table. Links are shown once — print or send them now. Creating new links turns off the old ones.
+              Each household gets a private link that shows only their own {isChairMode(ev.input) ? 'chairs' : 'table'}. Links are shown once — print or send them now. Creating new links turns off the old ones.
               {P.backend.mode === 'local' && <span className="warn-text"> Local demo: links open only in this browser{!ev.synthetic && !persistOptIn.get() ? ', and only while this wedding is kept in it' : ''}. To send links to guests, sign in to AWS and publish from there.</span>}
             </p>
             <div className="row">
@@ -179,7 +192,7 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
                     {qr[t.token] ? <img src={qr[t.token]} alt={`QR code for ${t.householdLabel}`} width={140} height={140} /> : <div className="qr-ph" />}
                     <figcaption>
                       <b>{t.householdLabel}</b>
-                      <span className="small">{t.guestIds.length} guest(s) · scan to find your table</span>
+                      <span className="small">{t.guestIds.length} guest(s) · scan to find your {isChairMode(ev.input) ? 'chairs' : 'table'}</span>
                       <a href={inviteUrl(t.token)} target="_blank" rel="noopener noreferrer" className="small">Open link</a>
                     </figcaption>
                   </figure>
@@ -224,7 +237,7 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
 
       {confirmV && (
         <Modal title={`Publish version ${confirmV.versionNo}?`} onClose={() => setConfirmV(null)}>
-          <p>Guests with links will see these tables{pub ? ` instead of version ${pub.versionNo}` : ''}. The server validates the plan again before accepting it.</p>
+          <p>Guests with links will see these {isChairMode(confirmV.input) ? 'chairs' : 'tables'}{pub ? ` instead of version ${pub.versionNo}` : ''}. The server validates the plan again before accepting it.</p>
           {pub && <ChangeSummary a={pub} b={confirmV} />}
           <div className="row end">
             <button type="button" className="ghost" onClick={() => setConfirmV(null)}>Cancel</button>
@@ -243,7 +256,7 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
           {tokens.map((t) => (
             <figure key={t.token} className="qr-card">
               {qr[t.token] && <img src={qr[t.token]} alt="" width={150} height={150} />}
-              <figcaption><b>{t.householdLabel}</b><br />{ev.title}<br />Scan to find your table</figcaption>
+              <figcaption><b>{t.householdLabel}</b><br />{ev.title}<br />Scan to find your {isChairMode(ev.input) ? 'chairs' : 'table'}</figcaption>
             </figure>
           ))}
         </div>
@@ -255,11 +268,12 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
 export function ChangeSummary({ a, b, list }: { a: PlanVersion; b: PlanVersion; list?: boolean }) {
   const cs = diffAssignments(a.assignment, b.assignment, b.input.guests, b.input.settings.includeMaybe);
   const name = new Map([...a.input.guests, ...b.input.guests].map((g) => [g.id, g.name]));
-  const tname = new Map([...a.input.tables, ...b.input.tables].map((t) => [t.id, t.name]));
+  const tables = [...b.input.tables, ...a.input.tables];
+  const tname = { get: (id: string) => seatLabel(id, tables) };
   return (
     <div>
       <p>
-        <b>{cs.unchanged}</b> unchanged · <b>{cs.relocated.length}</b> moved · <b>{cs.newlySeated.length}</b> newly seated · <b>{cs.cancelled.length}</b> cancelled · <b>{cs.newlyUnseated.length}</b> lost their seat · tables affected: {cs.affectedTables.length}
+        <b>{cs.unchanged}</b> unchanged · <b>{cs.relocated.length}</b> moved · <b>{cs.newlySeated.length}</b> newly seated · <b>{cs.cancelled.length}</b> cancelled · <b>{cs.newlyUnseated.length}</b> lost their seat · {isChairMode(b.input) ? 'chairs' : 'tables'} affected: {cs.affectedTables.length}
       </p>
       {list && (
         <table className="grid small">
@@ -277,7 +291,10 @@ export function ChangeSummary({ a, b, list }: { a: PlanVersion; b: PlanVersion; 
 
 export function PrintRoster({ title, v, meta }: { title: string; v: PlanVersion; meta: string }) {
   const byId = new Map(v.input.guests.map((g) => [g.id, g]));
-  const occ = occupancyOf(v, v.input.guests, v.input.settings.wheelchairSeats, v.input.tables);
+  const chairMode = isChairMode(v.input);
+  const seats = seatsOf(v.input);
+  const occ = occupancyOf(v, v.input.guests, v.input.settings.wheelchairSeats, seats);
+  const rows = chairMode ? Array.from({ length: v.input.seating!.chairs!.rows }, (_, r) => Object.entries(v.assignment).filter(([, s]) => parseChair(s)?.row === r).sort((x, y) => parseChair(x[1])!.col - parseChair(y[1])!.col)) : [];
   return (
     <div className="print-only roster">
       <header>
@@ -285,10 +302,18 @@ export function PrintRoster({ title, v, meta }: { title: string; v: PlanVersion;
         <p>{meta} · Version {v.versionNo} · <b>{v.state === 'published' ? 'PUBLISHED' : 'DRAFT — NOT FINAL'}</b> · {v.status === 'FEASIBLE_COMPLETE' ? 'complete' : 'INCOMPLETE'} · printed {new Date().toLocaleString()}</p>
       </header>
       <div className="print-map">
-        <FloorPlan tables={v.input.tables} venue={v.input.venue} mode="view" occupancy={occ} showRadius={false} />
+        <FloorPlan tables={seats} venue={v.input.venue} mode="view" occupancy={occ} showRadius={false} />
       </div>
       <div className="roster-tables">
-        {v.input.tables.filter((t) => t.active !== false).map((t) => {
+        {rows.map((gs, r) =>
+          gs.length ? (
+            <section key={r}>
+              <h2>Row {rowLabel(r)} ({gs.length})</h2>
+              <ul>{gs.map(([gid, s]) => <li key={gid}>{s.slice(2)} · {byId.get(gid)?.name}</li>)}</ul>
+            </section>
+          ) : null,
+        )}
+        {!chairMode && v.input.tables.filter((t) => t.active !== false).map((t) => {
           const gs = Object.entries(v.assignment).filter(([, tid]) => tid === t.id).map(([gid]) => byId.get(gid)!).filter(Boolean);
           return (
             <section key={t.id}>

@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { guestsFromCsv } from '../shared/csv';
 import { generateHall, generateVenue } from '../shared/venue';
-import { DEFAULT_SETTINGS, type Guest, type SolveInput, type SolverSettings } from '../shared/types';
+import { generateChairVenue, tidyLayout } from '../shared/chairs';
+import { recommendChairs } from '../shared/capacity';
+import { seatUnitsOf } from '../shared/units';
+import { DEFAULT_SETTINGS, type ChairLayout, type Guest, type SolveInput, type SolverSettings } from '../shared/types';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -67,4 +70,14 @@ export function syntheticInput(n: number, seed = 1, settings: Partial<SolverSett
     }
   }
   return { guests, tables, constraints: [], settings: { ...DEFAULT_SETTINGS, seed, ...settings } };
+}
+
+/** Chair Mode version of a guest list: recommended layout, all wheelchair spaces marked as checked. */
+export function chairInput(guests: Guest[], layout: Partial<ChairLayout> = {}, settings: Partial<SolverSettings> = {}): SolveInput {
+  const s = { ...DEFAULT_SETTINGS, ...settings };
+  const units = guests.filter((g) => g.rsvp !== 'no').reduce((n, g) => n + seatUnitsOf(g, s), 0);
+  const wheel = guests.filter((g) => g.rsvp !== 'no' && g.tags.includes('wheelchair')).length;
+  const base = recommendChairs(Math.ceil(units * 1.08), wheel + 2);
+  const chairs = tidyLayout({ ...base, verified: base.accessible, ...layout });
+  return { guests, tables: [], constraints: [], settings: s, seating: { mode: 'chair', chairs }, venue: generateChairVenue(chairs) };
 }

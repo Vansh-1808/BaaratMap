@@ -6,11 +6,14 @@
  */
 import type { SolveInput, SolveResult, Table, Violation } from './types';
 import { priorityOf } from './types';
+import { chairExists, isChairMode, suggestSpaces, withChairLayout } from './chairs';
 import { CELL_H, CELL_W, MARGIN_X, STAGE_H } from './venue';
 
 export type FixPatch =
   | { kind: 'verifyAccess'; tables: string[] }
   | { kind: 'addTable'; capacity: number; accessible: boolean; zone: Table['zone'] }
+  | { kind: 'addRows'; rows: number } // Chair Mode
+  | { kind: 'addSpaces'; count: number } // Chair Mode; new spaces start unverified
   | { kind: 'reopenTable'; table: string }
   | { kind: 'heaterOn'; heater: string }
   | { kind: 'makeSoft'; rules: string[] }
@@ -38,8 +41,20 @@ export function applyFix(input: SolveInput, p: FixPatch): SolveInput {
   const out: SolveInput = JSON.parse(JSON.stringify(input));
   switch (p.kind) {
     case 'verifyAccess':
-      for (const t of out.tables) if (p.tables.includes(t.id)) t.accessVerified = true;
+      if (isChairMode(out)) {
+        const l = out.seating!.chairs!;
+        l.verified = [...new Set([...l.verified, ...p.tables.filter((id) => chairExists(l, id)).map((id) => id.slice(2))])].filter((n) => l.accessible.includes(n));
+      } else for (const t of out.tables) if (p.tables.includes(t.id)) t.accessVerified = true;
       break;
+    case 'addRows': {
+      const l = out.seating?.chairs;
+      return l ? withChairLayout(out, { ...l, rows: l.rows + p.rows }) : out;
+    }
+    case 'addSpaces': {
+      const l = out.seating?.chairs;
+      if (l) l.accessible = [...new Set([...l.accessible, ...suggestSpaces(l, l.accessible.length + p.count)])].slice(0, l.accessible.length + p.count);
+      break;
+    }
     case 'addTable': {
       const n = out.tables.length + 1;
       let id = `T${n}`;
@@ -86,7 +101,10 @@ export function applyFix(input: SolveInput, p: FixPatch): SolveInput {
 export function buildConflictCards(input: SolveInput, result: SolveResult): ConflictCard[] {
   const cards: ConflictCard[] = [];
   const r = result.report;
-  const tname = (id: string) => input.tables.find((t) => t.id === id)?.name ?? id;
+  const chair = isChairMode(input) ? input.seating!.chairs! : null;
+  const tname = (id: string) => (chair ? id.replace(/^c:/, '') : input.tables.find((t) => t.id === id)?.name ?? id);
+  const listed = (ids: string[]) => (ids.length > 8 ? `${ids.slice(0, 8).map(tname).join(', ')} and ${ids.length - 8} more` : ids.map(tname).join(', '));
+  const rowFix = (rows: number): Fix => ({ id: 'add', label: `Add ${rows} row${rows === 1 ? '' : 's'} of ${chair!.perRow} chairs`, patch: { kind: 'addRows', rows }, venueCheck: 'Needs the chairs, and space behind the last row.' });
   const unseated = r.unseated.map((u) => u.guestId);
   const add = (c: Omit<ConflictCard, 'id'>) => cards.push({ id: `${c.title}-${cards.length}`, ...c });
 
@@ -97,11 +115,13 @@ export function buildConflictCards(input: SolveInput, result: SolveResult): Conf
     if (venueUnverified?.tables?.length)
       fixes.push({
         id: 'verify',
-        label: `Mark ${venueUnverified.tables.map(tname).join(', ')} as verified accessible`,
+        label: `Mark ${listed(venueUnverified.tables)} as verified accessible`,
         patch: { kind: 'verifyAccess', tables: venueUnverified.tables },
-        venueCheck: 'Only apply after someone has walked the route and confirmed a clear wheelchair space at these tables.',
+        venueCheck: 'Only apply after someone has walked the route and confirmed a clear wheelchair space at ' + (chair ? 'each of these places.' : 'these tables.'),
       });
-    fixes.push({
+    if (chair)
+      fixes.push({ id: 'addSpaces', label: `Plan ${wheelchairUnseated.length} more wheelchair space${wheelchairUnseated.length === 1 ? '' : 's'}`, patch: { kind: 'addSpaces', count: wheelchairUnseated.length }, venueCheck: 'New spaces stay unverified, and unused, until someone checks them on site.' });
+    else fixes.push({
       id: 'addAccessible',
       label: 'Add an accessible table (10 seat units)',
       patch: { kind: 'addTable', capacity: 10, accessible: true, zone: 'warm' },
@@ -117,16 +137,16 @@ export function buildConflictCards(input: SolveInput, result: SolveResult): Conf
     });
   }
 
-  const capacity = r.unseated.filter((u) => /seat unit\(s\) short|no active tables/.test(u.reason));
+  const capacity = r.unseated.filter((u) => /seat unit\(s\) short|no active tables|chair\(s\) short|no open chairs/.test(u.reason));
   if (capacity.length) {
-    const closed = input.tables.filter((t) => t.active === false);
+    const closed = chair ? [] : input.tables.filter((t) => t.active === false);
     add({
       severity: 'blocker',
       title: 'Not enough seats',
       cause: capacity[0].reason,
       guests: capacity.map((u) => u.guestId),
       tables: closed.map((t) => t.id),
-      fixes: [
+      fixes: chair ? [rowFix(Math.max(1, Math.ceil(capacity.length / chair.perRow)))] : [
         ...closed.slice(0, 2).map((t) => ({ id: `reopen-${t.id}`, label: `Reopen ${t.name}`, patch: { kind: 'reopenTable', table: t.id } as FixPatch, venueCheck: 'Only if the table is usable again.' })),
         { id: 'add', label: 'Add a table (10 seats)', patch: { kind: 'addTable', capacity: 10, accessible: false, zone: 'normal' }, venueCheck: 'Needs a physical table and space in the venue.' },
       ],
@@ -175,7 +195,7 @@ export function buildConflictCards(input: SolveInput, result: SolveResult): Conf
       cause: other[0].reason,
       guests: other.map((u) => u.guestId),
       tables: [],
-      fixes: [{ id: 'add', label: 'Add a table (10 seats)', patch: { kind: 'addTable', capacity: 10, accessible: false, zone: 'normal' }, venueCheck: 'Needs a physical table.' }],
+      fixes: chair ? [rowFix(1)] : [{ id: 'add', label: 'Add a table (10 seats)', patch: { kind: 'addTable', capacity: 10, accessible: false, zone: 'normal' }, venueCheck: 'Needs a physical table.' }],
     });
 
   const draughtyElders = r.metrics.elders.draughty;
@@ -183,7 +203,7 @@ export function buildConflictCards(input: SolveInput, result: SolveResult): Conf
     const off = input.venue?.features.filter((f) => f.type === 'heater' && !f.active) ?? [];
     add({
       severity: 'warning',
-      title: `${draughtyElders} elder(s) at draughty tables`,
+      title: `${draughtyElders} elder(s) at draughty ${chair ? 'chairs' : 'tables'}`,
       cause: 'Elders prefer warm seats, but warm seats ran out or other rules took priority. This is a preference, not a blocker.',
       guests: [],
       tables: [],
