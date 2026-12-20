@@ -103,3 +103,26 @@ test('A05 repeated clicks do not start overlapping solves', async ({ page }) => 
   await goStep(page, /Publish/);
   await expect(page.locator('table.grid tbody tr')).toHaveCount(1);
 });
+
+test('own wedding: warns that it is not saved, and keeps it after the planner agrees', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Plan Your Wedding/i }).click();
+  await page.getByLabel('What shall we call your wedding?').fill('Sharma wedding');
+  await page.getByRole('button', { name: /^Start planning\s*$/ }).click();
+  await expect(page.getByText('This wedding is not saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep it in this browser' }).click();
+  await expect(page.getByText('This wedding is not saved.')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#your-weddings')).toContainText('Sharma wedding');
+});
+
+test('CSV import: "Guest Name" with semicolons works, and an Excel file is refused', async ({ page }) => {
+  await startSample(page);
+  const file = page.locator('input[type=file]');
+  await file.setInputFiles({ name: 'guests.csv', mimeType: 'text/csv', buffer: Buffer.from('Guest Name;Family;RSVP\nAsha Rao;Rao;Yes\nVikram Rao;Rao;Declined\n') });
+  await expect(page.getByRole('dialog')).toContainText('2 of 2 rows can be imported (1 attending)');
+  await page.keyboard.press('Escape');
+  await file.setInputFiles({ name: 'guests.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK\u0003\u0004 not a csv') });
+  await expect(page.getByRole('dialog')).toContainText('This is not a CSV file');
+  await expect(page.getByRole('button', { name: 'Replace guest list' })).toBeDisabled();
+});

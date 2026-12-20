@@ -1,8 +1,8 @@
 /** One interface for the planner UI: local demo (browser) or AWS (Cognito + AppSync + Lambda). */
 import { makeOps, type Identity, type Ops, type StoredEvent, type StoredVersion } from '../../shared/ops';
 import type { GuestViewData } from '../../shared/invite';
-import { LocalRepo } from './localRepo';
-import { cloudGuestLookup, plannerCall } from './cloud';
+import { LocalRepo, persistOptIn } from './localRepo';
+import { cloudConfigured, cloudGuestLookup, plannerCall } from './cloud';
 
 export type BackendMode = 'local' | 'cloud';
 export interface PlannerBackend {
@@ -22,7 +22,15 @@ export interface PlannerBackend {
 
 const LOCAL_ID: Identity = { sub: 'local-demo', username: 'local' };
 let localOps: Ops | null = null;
-const lops = () => (localOps ??= makeOps(new LocalRepo()));
+let localRepo: LocalRepo | null = null;
+const lops = () => (localOps ??= makeOps((localRepo ??= new LocalRepo())));
+
+/** Keep (or stop keeping) the planner's own weddings in this browser, effective immediately. */
+export function keepOwnWeddings(keep: boolean): boolean {
+  persistOptIn.set(keep);
+  lops();
+  return localRepo!.persist() && persistOptIn.get() === keep;
+}
 
 export const localBackend: PlannerBackend = {
   mode: 'local',
@@ -38,6 +46,19 @@ export const localBackend: PlannerBackend = {
   revokeInvitations: (a) => lops().revokeInvitations(LOCAL_ID, a),
   guestLookup: (t) => lops().guestLookup(t),
 };
+
+/**
+ * Open a guest link. Links made without signing in exist only in this browser, so look here first;
+ * the hosted site also has AWS configured, and AWS has never heard of those links.
+ */
+export async function lookupInvitation(
+  token: string,
+  local: Pick<PlannerBackend, 'guestLookup'> = localBackend,
+  cloud: Pick<PlannerBackend, 'guestLookup'> | null = cloudConfigured ? cloudBackend : null,
+) {
+  const here = await local.guestLookup(token);
+  return here.ok || here.error !== 'invalid' || !cloud ? here : cloud.guestLookup(token);
+}
 
 export const cloudBackend: PlannerBackend = {
   mode: 'cloud',

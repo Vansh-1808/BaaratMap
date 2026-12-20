@@ -85,3 +85,18 @@ Note: full-page screenshots draw fixed toasts at their viewport position partway
 | Playwright E2E (Chrome) | 13/13 passed. Selectors updated to `/Try a sample wedding/i` for the new title-case button. |
 | Visual check at 1440 / 1024 / 768 / 390 px | Hero at several animation phases, the full page after scroll reveals, and the plan form. Horizontal overflow 0 at every width, no page errors, both CTAs visible without scrolling. Screenshots: `docs/evidence/ui-landing-*.png` |
 | Reduced motion | Static final states, no petals or confetti (`docs/evidence/ui-landing-reduced-motion.png`) |
+
+---
+
+## Fixes from the review of the hosted site — results (2026-12-20)
+Environment: macOS, Apple M1 Pro, Node 26.10.0, installed Chrome. No AWS account was used.
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | pass |
+| `npm test`: legacy suite + Vitest | "All checks passed"; 123/123 (34 new in `tests/review-fixes.test.ts`) |
+| `npm run build` | pass |
+| Playwright E2E (Chrome, local demo mode) | 15/15 passed (2 new in `safety.spec.ts`) |
+| Build with a placeholder `amplify_outputs.json` (the hosted situation) | a guest link made without signing in opens its table; the sign-in box uses the site's colours |
+| Benchmarks | re-measured, see `BENCHMARKS.md` |
+| Signed-in path on AWS | not tested |

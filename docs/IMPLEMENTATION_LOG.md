@@ -241,3 +241,15 @@ Scope: only the landing page (`src/steps/WelcomeStep.tsx`) and new landing-only 
 - **Lambda:** `defineFunction` in @aws-amplify/backend-function 1.19 (the latest) accepts runtime 18–24 only, so the functions keep `runtime: 24` and `amplify/backend.ts` overrides the CloudFormation runtime to `nodejs26.x`. The synth confirms all four app functions use `nodejs26.x` (`docs/evidence/cdk-synth.txt`).
 - **Verified:** typecheck, legacy suite, 83/83 Vitest, 13/13 Playwright, build and CDK synth all pass. They ran on this workspace's Node 22.23.5, because a Node 26 binary could not be installed here. The first real Node 26 run will be the Amplify build.
 - **Not changed:** `npm ci` still reports the lockfile out of sync inside the Amplify CLI dependency tree; `amplify.yml` keeps using `npm install`.
+
+---
+
+## Fixes from the review of the hosted site (branch `fix/review-findings`)
+- **Guest links:** on the hosted site, links made without signing in always failed, because the guest page asked only AWS. It now looks in the browser first.
+- **Heater failure:** moving a guest cost about as much as warming an elder gained, so "Maximum comfort" moved nobody. Elder warmth now weighs 7 times more in that mode. It also starts from the minimum-disruption plan, so it no longer reshuffles guests for no gain (blocked aisle: 241 moves before, 6 now).
+- **Not enough seats:** wheelchair users take two seat units, so they were the cheapest to leave out. They and elders now keep a seat ahead of others. When neither repair can be published, nothing is marked "Recommended" and the reason is shown.
+- **CSV import:** common column titles, first + last name columns, semicolon and tab files, and more RSVP words. Excel workbooks and files with no name column are refused.
+- **Rules:** more English and Hinglish phrasings, common Hindi-script wording, and "the Iyer family near the stage" for a whole household. Negated wishes are read without the negation and then reversed, so "never seat A with B" cannot become "together".
+- **Own weddings:** a banner says when a wedding is not saved and offers to keep it. The setting on the home page now takes effect at once in both directions.
+- **Sign-in box:** uses the site's colours and font.
+- **Test fix:** the keyboard test pressed Tab before the app had rendered.

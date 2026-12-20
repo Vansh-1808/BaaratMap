@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { usePlanner } from './lib/usePlanner';
-import { cloudBackend, localBackend, type PlannerBackend } from './lib/backend';
+import { cloudBackend, keepOwnWeddings, localBackend, type PlannerBackend } from './lib/backend';
 import { cloudConfigured, currentUser, setStatus, signOutCloud } from './lib/cloud';
+import { persistOptIn } from './lib/localRepo';
 import { CloudBadge, Modal } from './components/common';
 import { Icon } from './components/Icon';
 import { isStale } from '../shared/plan';
@@ -79,6 +80,8 @@ export default function App() {
 function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSignIn: () => void; onSignOut: () => void; onUseLocal: () => void; onUseCloud: () => void; forceLocal: boolean }) {
   const P = usePlanner(props.backend);
   const [step, setStepState] = useState<StepKey>('guests');
+  const [kept, setKept] = useState(persistOptIn.get());
+  const unsaved = props.backend.mode === 'local' && !!P.event && !P.event.synthetic && !kept;
   const [visited, setVisited] = useState<Set<StepKey>>(new Set(['guests']));
   const setStep = (k: StepKey) => {
     setStepState(k);
@@ -179,6 +182,22 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
             </ol>
             <span className="stepper-mobile" aria-hidden>Step {idx + 1} of {STEPS.length} · {STEPS[idx].label}</span>
           </nav>
+          {unsaved && (
+            <div className="unsaved" role="status">
+              <span><b>This wedding is not saved.</b> It will disappear if you refresh or close this tab.</span>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => {
+                  if (!keepOwnWeddings(true)) return P.toast('error', 'This browser would not save the wedding. Export your guest list before you close the tab.');
+                  setKept(true);
+                  P.toast('success', 'Saved in this browser. You can turn this off under Privacy on the home page.');
+                }}
+              >
+                Keep it in this browser
+              </button>
+            </div>
+          )}
           <main id="main" className="page">
             {step === 'guests' && <GuestsStep P={P} next={() => go(1)} />}
             {step === 'venue' && <VenueStep P={P} next={() => go(1)} back={() => go(-1)} />}

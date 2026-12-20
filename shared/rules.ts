@@ -6,24 +6,45 @@
  * Bedrock (when used) only extracts structure + name phrases from the planner's text and
  * never receives the guest list.
  *
- * Supported offline: English and romanised Hindi (Hinglish) for apart / together / warm / near stage.
+ * Supported offline: English, romanised Hindi (Hinglish) and common Hindi-script wording for
+ * apart / together / warm / near stage.
  *   "Keep Ramesh uncle and Suresh uncle apart"
  *   "Dadi ko heater ke paas bithao, aur Ramesh uncle aur Suresh uncle ko alag tables pe bithana"
+ *   "दादी को हीटर के पास बिठाओ"
  */
 import { z } from 'zod';
 import type { Constraint, ConstraintType, Guest, Priority } from './types';
 import { defaultPriority } from './types';
+import { familyKey } from './units';
 
 const HONORIFICS = new Set([
   'uncle', 'aunty', 'auntie', 'aunt', 'ji', 'dadi', 'dada', 'nani', 'nana', 'mama', 'mami', 'chacha', 'chachi',
   'bua', 'mausi', 'mausa', 'tauji', 'taiji', 'bhaiya', 'bhai', 'didi', 'anna', 'akka', 'amma', 'appa', 'ajji', 'ajja',
-  'sir', 'madam', 'mr', 'mrs', 'ms', 'dr', 'the', 'our', 'my', 'both', 'ko', 'ke', 'ki', 'ka', 'wale', 'wali',
+  'mummy', 'mumma', 'maa', 'papa', 'sir', 'madam', 'mr', 'mrs', 'ms', 'dr', 'the', 'our', 'my', 'both', 'ko', 'ke', 'ki', 'ka', 'wale', 'wali',
 ]);
-const KINSHIP_ELDER = new Set(['uncle', 'aunty', 'auntie', 'aunt', 'dadi', 'dada', 'nani', 'nana', 'mama', 'mami', 'chacha', 'chachi', 'bua', 'mausi', 'mausa', 'tauji', 'taiji', 'ajji', 'ajja', 'amma', 'appa']);
+const KINSHIP_ELDER = new Set(['uncle', 'aunty', 'auntie', 'aunt', 'dadi', 'dada', 'nani', 'nana', 'mama', 'mami', 'chacha', 'chachi', 'bua', 'mausi', 'mausa', 'tauji', 'taiji', 'ajji', 'ajja', 'amma', 'appa', 'mummy', 'mumma', 'maa', 'papa']);
 const GRANDPARENT = new Set(['dadi', 'dada', 'nani', 'nana', 'ajji', 'ajja']);
 
+// Hindi-script words used in seating wishes, mapped to the romanised words the patterns use.
+// Names are left as written, so they match a guest list kept in the same script.
+const HINDI: Record<string, string> = Object.fromEntries(
+  (
+    'दादी dadi|दादा dada|नानी nani|नाना nana|चाचा chacha|चाची chachi|मामा mama|मामी mami|बुआ bua|मौसी mausi|मौसा mausa|' +
+    'अंकल uncle|आंटी aunty|मम्मी mummy|माँ maa|मां maa|पापा papa|जी ji|को ko|के ke|की ki|का ka|और aur|से se|पर par|पे pe|में mein|' +
+    'हीटर heater|पास paas|गरम garam|गर्म garam|जगह jagah|ठंड thand|हवा hawa|दरवाजे darwaze|दरवाजा darwaza|गेट gate|दूर door|' +
+    'स्टेज stage|मंडप mandap|मंच manch|सामने saamne|आगे aage|अलग alag|एक ek|ही hi|साथ saath|टेबल table|मेज table|' +
+    'मत mat|नहीं nahi|न na|जरूर zaroor|कृपया kripya|दो do|देना dena|बिठा bitha|बिठाओ bithao|बिठाना bithana|बिठाइए bithaiye|' +
+    'बैठाओ baithao|बैठाना baithana|रखो rakho|रखना rakhna'
+  )
+    .split('|')
+    .map((x) => x.split(' ')),
+);
+const stripNukta = (s: string) => s.normalize('NFD').replace(/\u093C/g, '').normalize('NFC');
+export const romaniseHindi = (s: string) =>
+  stripNukta(s).replace(/[\u0900-\u0963\u0970-\u097F]+/g, (w) => (Object.hasOwn(HINDI, w) ? HINDI[w] : w));
+
 const norm = (s: string) =>
-  s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  romaniseHindi(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
 
 export type DraftType = Exclude<ConstraintType, 'pin'>;
 
@@ -114,48 +135,79 @@ function splitList(s: string): string[] {
 }
 
 const HARD_WORDS = /\b(must|mandatory|definitely|never|zaroor|zaroori|hona hi chahiye|bilkul)\b/i;
+// A negated wish is read without the negation and then reversed, so "never seat A with B" can
+// never come out as "together".
+const NEGATION = /\b(?:(?:must|should|can|could|will|would|do|does)\s*not|cannot|(?:mustn|shouldn|can|couldn|won|wouldn|don|doesn)'?t|never|not|mat|nahi|nahin|na(?=\s+(?:bi?th|baith|rakh)))\b/gi;
 const SOFT_WORDS = /\b(if possible|prefer|preferably|ideally|try to|agar ho sake|ho sake to|koshish)\b/i;
 
 function priorityFor(type: DraftType, text: string): { priority: Priority; stated: boolean } {
+  text = romaniseHindi(text);
   if (HARD_WORDS.test(text)) return { priority: 'hard', stated: true };
   if (SOFT_WORDS.test(text)) return { priority: 'soft', stated: true };
   return { priority: defaultPriority(type), stated: false };
 }
 
+const MODAL = "(?:should|must|can|could|will|would|needs? to|wants? to|has to|have to|ought to)";
 const strip = (s: string) =>
   s
     .replace(/^(please|pls|plz|kripya|zara)\s+/i, '')
-    .replace(SOFT_WORDS, '')
-    .replace(HARD_WORDS, '')
+    .replace(new RegExp(SOFT_WORDS, 'gi'), ' ')
+    .replace(new RegExp(HARD_WORDS, 'gi'), ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^(keep|seat|put|make sure|ensure)\s+/i, '')
+    .replace(/^(?:make sure|ensure)(?:\s+that)?\s+/i, '')
+    .replace(/^(?:keep|seat|put|let)\s+/i, '')
+    // "A should sit with B" → "A with B"
+    .replace(new RegExp(`\\s+(?:${MODAL}\\s+)?(?:(?:be|get)\\s+)?(?:sit|sits|sitting|seat|seated|placed|kept|put)\\b`, 'gi'), '')
+    .replace(new RegExp(`\\s+${MODAL}\\s+(?=(?:be|share)\\b)`, 'gi'), ' ')
+    .replace(/\s+be\s+/gi, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
+
+const COLD_PLACE = '(?:draught|draft|doors?|entrance|gate|cold|wind|breeze|ac|fans?)';
 
 /** Sentence → (type, people phrases). Returns null if not understood. */
 export function extractStructure(sentence: string): { type: DraftType; people: string[] } | null {
-  const s = strip(sentence);
+  const text = romaniseHindi(sentence).replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+  const negations = text.match(NEGATION)?.length ?? 0;
+  if (negations > 1) return null; // "don't … never …" is too easy to misread
+  const r = matchWish(strip(text.replace(NEGATION, ' ')), /\b(?:seat|seated|sit|sits|sitting|put|keep|kept|placed|let|share)\b/i.test(text));
+  if (!r) return null;
+  if (r.type === 'cold') return negations ? { type: 'warm', people: r.people } : null;
+  if (!negations) return { type: r.type, people: r.people };
+  if (r.type === 'together') return { type: 'apart', people: r.people };
+  if (r.type === 'apart') return { type: 'together', people: r.people };
+  return null; // "not near the stage" is not a rule we have
+}
+
+/** Positive wishes only. `seating` = the sentence talks about seating, so "A with B" means a table. */
+function matchWish(s: string, seating: boolean): { type: DraftType | 'cold'; people: string[] } | null {
   let m: RegExpMatchArray | null;
   const people = (x: string) => splitList(x.replace(/\s+ko$/i, '').replace(/^(the|our|my)\s+/i, ''));
-  const V = '(?:bithao|bithana|bitha do|bithaiye|bithayein|rakho|rakhna|rakhiye|baithao|baithana)';
+  const V = '(?:bithao|bithana|bitha do|bitha dena|bithaiye|bithayein|rakho|rakhna|rakhiye|baithao|baithana|baithenge|baithein|do|dena|dijiye)';
+  const on = (src: string) => s.match(new RegExp(`^${src}$`, 'i'));
   // ---- Hinglish ----
-  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:alag[- ]alag|alag|door[- ]door)(?:\\s+(?:tables?|mez|jagah))?(?:\\s+(?:pe|par|mein|me))?(?:\\s+${V})?$`, 'i')))) return { type: 'apart', people: people(m[1]) };
-  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:ek|same)\\s+table\\s+(?:pe|par)\\s+(?:mat|nahi|na)\\s+${V}$`, 'i')))) return { type: 'apart', people: people(m[1]) };
-  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:ek\\s+saath|saath\\s+mein|saath|sath|ek\\s+hi\\s+table\\s+(?:pe|par))(?:\\s+${V})?$`, 'i')))) return { type: 'together', people: people(m[1]) };
-  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:heater|angeethi|garam\\s+jagah|garmi)\\s*(?:ke|ki|wali)?\\s*(?:paas|pass|nazdeek|jagah)?(?:\\s+${V})?$`, 'i')))) return { type: 'warm', people: people(m[1]) };
-  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:darwaze|darwaza|gate|hawa|thand)\\s+(?:se\\s+)?(?:door|dur)(?:\\s+${V})?$`, 'i')))) return { type: 'warm', people: people(m[1]) };
-  if ((m = s.match(new RegExp(`^(.+?)\\s+(?:ko\\s+)?(?:stage|mandap|manch)\\s+(?:ke\\s+)?(?:paas|pass|aage|saamne|nazdeek)(?:\\s+${V})?$`, 'i')))) return { type: 'nearStage', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:alag[- ]alag|alag|door[- ]door)(?:\\s+(?:tables?|mez|jagah))?(?:\\s+(?:pe|par|mein|me))?(?:\\s+${V})?`))) return { type: 'apart', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:heater|angeethi|garam\\s+jagah|garmi)\\s*(?:ke|ki|wali)?\\s*(?:paas|pass|nazdeek|jagah)?(?:\\s+(?:pe|par|mein|me))?(?:\\s+${V})?`))) return { type: 'warm', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:darwaze|darwaza|gate|hawa|thand)\\s+(?:se\\s+)?(?:door|dur)(?:\\s+${V})?`))) return { type: 'warm', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:darwaze|darwaza|gate)\\s+ke\\s+(?:paas|pass|nazdeek)(?:\\s+${V})?`))) return { type: 'cold', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:stage|mandap|manch)\\s+(?:ke\\s+)?(?:paas|pass|aage|saamne|nazdeek)(?:\\s+${V})?`))) return { type: 'nearStage', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+ko\\s+(.+?)\\s+ke\\s+(?:saath|sath|paas|pass)(?:\\s+${V})?`))) return { type: 'together', people: [...people(m[1]), ...people(m[2])] };
+  if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:ek\\s+saath|saath\\s+mein|saath|sath|(?:ek|same)\\s+(?:hi\\s+)?table\\s+(?:pe|par))(?:\\s+${V})?`))) return { type: 'together', people: people(m[1]) };
   // ---- English ----
-  if ((m = s.match(/^(.+?)\s+(?:apart|separately|at (?:separate|different) tables|away from each other|on different tables)$/i))) return { type: 'apart', people: people(m[1]) };
-  if ((m = s.match(/^(?:separate|don'?t seat|do not seat|never seat)\s+(.+?)\s+(?:with|from|near|and)\s+(.+)$/i))) return { type: 'apart', people: [...people(m[1]), ...people(m[2])] };
-  if ((m = s.match(/^separate\s+(.+)$/i))) return { type: 'apart', people: people(m[1]) };
-  if ((m = s.match(/^(.+?)\s+(?:should not|shouldn'?t|must not|mustn'?t|can'?t|cannot|won'?t|should never)\s+sit\s+(?:with|near|next to|beside|together with)\s+(.+)$/i))) return { type: 'apart', people: [...people(m[1]), ...people(m[2])] };
-  if ((m = s.match(/^(.+?)\s+together$/i))) return { type: 'together', people: people(m[1]) };
-  if ((m = s.match(/^(.+?)\s+(?:near|close to|in front of|by|next to)\s+(?:the\s+)?(?:stage|mandap|couple)$/i))) return { type: 'nearStage', people: people(m[1]) };
-  if ((m = s.match(/^(.+?)\s+(?:away from|far from|out of|not near)\s+(?:the\s+)?(?:draught|draft|door|doors|entrance|gate|cold|wind|breeze|ac|fans?)$/i))) return { type: 'warm', people: people(m[1]) };
-  if ((m = s.match(/^(.+?)\s+(?:near|next to|close to|by)\s+(?:a\s+|the\s+)?heaters?$/i))) return { type: 'warm', people: people(m[1]) };
-  if ((m = s.match(/^(.+?)\s+(?:in|at)\s+(?:a\s+)?warm(?:\s+(?:spot|table|place|area|seat))?$/i))) return { type: 'warm', people: people(m[1]) };
-  if ((m = s.match(/^(?:seat\s+|put\s+)?(.+?)\s+(?:with|next to|beside|alongside)\s+(.+)$/i)) && /^(seat|put)\s/i.test(sentence.trim().replace(/^(please|pls|plz)\s+/i, ''))) return { type: 'together', people: [...people(m[1]), ...people(m[2])] };
+  if ((m = on(`(.+?)\\s+(?:apart|separately|(?:at|on) (?:separate|different) tables|away from each other)`))) return { type: 'apart', people: people(m[1]) };
+  if ((m = on(`separate\\s+(.+?)\\s+(?:from|and)\\s+(.+)`))) return { type: 'apart', people: [...people(m[1]), ...people(m[2])] };
+  if ((m = on(`separate\\s+(.+)`))) return { type: 'apart', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:near|close to|in front of|by|next to)\\s+(?:the\\s+)?(?:stage|mandap|couple)`))) return { type: 'nearStage', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:away from|far from|out of)\\s+(?:the\\s+)?${COLD_PLACE}`))) return { type: 'warm', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:near|next to|close to|by|in)\\s+(?:the\\s+|a\\s+)?${COLD_PLACE}`))) return { type: 'cold', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:near|next to|close to|by)\\s+(?:a\\s+|the\\s+)?heaters?`))) return { type: 'warm', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:in|at)\\s+(?:a\\s+)?warm(?:\\s+(?:spot|table|place|area|seat))?`))) return { type: 'warm', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:away|far)\\s+from\\s+(.+)`))) return { type: 'apart', people: [...people(m[1]), ...people(m[2])] };
+  const table = '(?:share|at|on)\\s+(?:a|one|the|the same|same)\\s+table';
+  if ((m = on(`(.+?)\\s+${table}\\s+(?:with|as)\\s+(.+)`))) return { type: 'together', people: [...people(m[1]), ...people(m[2])] };
+  if ((m = on(`(.+?)\\s+(?:together|${table})`))) return { type: 'together', people: people(m[1]) };
+  if (seating && (m = on(`(.+?)\\s+(?:together with|with|near|next to|beside|alongside)\\s+(.+)`))) return { type: 'together', people: [...people(m[1]), ...people(m[2])] };
   return null;
 }
 
@@ -182,12 +234,24 @@ export function parseRuleDrafts(text: string, guests: Guest[]): DraftParse {
   return { drafts, unsupported, engine: 'offline' };
 }
 
+/** "the Iyer family" → everyone in it, but only when exactly one household matches. */
+function household(phrase: string, guests: Guest[]): RuleParticipant[] | null {
+  const m = romaniseHindi(phrase).match(/^(?:the\s+)?(.+?)\s+(?:family|parivar|household)$/i);
+  if (!m) return null;
+  const words = norm(m[1]);
+  const members = guests.filter((g) => words.every((w) => norm(g.family).includes(w)));
+  if (!words.length || !members.length || members.length > 40 || new Set(members.map(familyKey)).size > 1) return null;
+  return members.map((g) => ({ phrase: g.name, guestId: g.id, candidates: [g.id], suggested: false }));
+}
+
 export function buildDraft(type: DraftType, people: string[], source: string, guests: Guest[], engine: RuleDraft['engine'], priority?: Priority | null): RuleDraft {
   const pr = priority ? { priority, stated: true } : priorityFor(type, source);
+  const each = type === 'warm' || type === 'nearStage'; // one rule per person, so a household can be listed
+  const participants = people.slice(0, 12).flatMap((p) => (each ? household(p, guests) : null) ?? [participant(p, guests)]);
   return {
     id: newId(),
     type,
-    participants: people.slice(0, 12).map((p) => participant(p, guests)),
+    participants,
     priority: pr.priority,
     priorityStated: pr.stated,
     source: source.slice(0, 500),

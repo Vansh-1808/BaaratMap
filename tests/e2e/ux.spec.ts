@@ -18,6 +18,7 @@ for (const w of [390, 1024, 1440]) {
 
 test('T28 keyboard-only: start sample, select and move a table with arrow keys', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('button', { name: /Try a sample wedding/i })).toBeVisible(); // keys pressed before the app renders go nowhere
   await page.keyboard.press('Tab'); // skip link
   await page.keyboard.press('Tab'); // brand
   let found = false;

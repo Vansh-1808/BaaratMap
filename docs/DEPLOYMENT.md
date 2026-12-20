@@ -1,6 +1,6 @@
 # AWS deployment runbook (D01–D03)
 
-Status: **not yet deployed.** The backend synthesizes offline (`docs/evidence/cdk-synth.txt`), but nothing has been provisioned. Follow these steps, then record evidence in `docs/IMPLEMENTATION_LOG.md`. Do not publish a URL or claim cloud execution until the checklist passes.
+Status: **deployed** to Amplify Hosting in `us-east-1`: https://main.d1bmjl27zv34cs.amplifyapp.com/. On 20 Dec 2026 the site loaded with the backend configured and the public guest lookup answered through AppSync. The signed-in items in the checklist below (Cognito, DynamoDB, the solve Lambda, Bedrock) have **not** been checked yet. Record evidence in `docs/IMPLEMENTATION_LOG.md` before claiming them.
 
 ## D01 — Sandbox
 
@@ -42,11 +42,12 @@ Known risks on first deploy, in rough order of likelihood:
 1. Push the repo (no `amplify_outputs.json`, no credentials, synthetic data only).
 2. Amplify console → **Create new app** → GitHub → choose the repo and branch. Amplify detects Gen 2 and uses `amplify.yml`, which runs typecheck and tests before `pipeline-deploy`, then builds `dist`.
 3. Guest links use hash routes (`/#/invite/<token>`), so no SPA rewrite rule is needed.
-4. Security headers are set in `amplify.yml` (`Referrer-Policy: no-referrer`, `nosniff`, `X-Frame-Options: DENY`, no-store on `index.html`).
+4. Security headers are set in `customHttp.yml` (`Referrer-Policy: no-referrer`, `nosniff`, `X-Frame-Options: DENY`, no-store on `index.html`).
 5. Re-run the sandbox checklist against the HTTPS URL, then put the URL in the README.
 
 ## D03 — Operate safely
 - Use synthetic data for the public demo.
+- The AppSync API key used by guest links has its own expiry (see `amplify/data/resource.ts`). Renew it before it lapses, or every guest link stops working.
 - Invitation links expire after 30 days by default. "Create new links" revokes the old set; "Revoke all links" is available.
 - Delete an event in the UI to remove its versions and invitations from DynamoDB.
 - Not configured yet (recommended before real use): CloudWatch log retention and alarms, AppSync WAF / rate limiting, and Lambda reserved concurrency (check the account concurrency quota first).
