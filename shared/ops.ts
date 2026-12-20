@@ -32,7 +32,7 @@ export interface Repo {
   getVersion(id: string): Promise<StoredVersion | undefined>;
   putVersion(v: StoredVersion): Promise<void>;
   listVersions(eventId: string): Promise<StoredVersion[]>;
-  putInvitation(i: StoredInvitation): Promise<void>;
+  putInvitations(list: StoredInvitation[]): Promise<void>;
   getInvitationByHash(hash: string): Promise<StoredInvitation | undefined>;
   listInvitations(eventId: string): Promise<StoredInvitation[]>;
 }
@@ -78,7 +78,8 @@ export interface Ops {
   createEvent(id: Identity | null, args: { id: string; title: string; venueName?: string; date?: string; time?: string; timezone?: string; input: unknown; synthetic?: boolean }): Promise<StoredEvent>;
   saveEvent(id: Identity | null, args: { eventId: string; expectedRevision: number; title?: string; venueName?: string; date?: string; time?: string; timezone?: string; input?: unknown }): Promise<StoredEvent>;
   listEvents(id: Identity | null): Promise<StoredEvent[]>;
-  getEvent(id: Identity | null, eventId: string): Promise<{ event: StoredEvent; versions: StoredVersion[] }>;
+  /** `olderVersions` counts stored versions left out because the response would be too large. */
+  getEvent(id: Identity | null, eventId: string): Promise<{ event: StoredEvent; versions: StoredVersion[]; olderVersions?: number }>;
   deleteEvent(id: Identity | null, eventId: string): Promise<void>;
   saveVersion(id: Identity | null, args: { eventId: string; expectedRevision: number; assignment: unknown; origin: VersionOrigin; engine: PlanVersion['engine']; computeMs?: number; basedOnVersionId?: string; note?: string; previous?: Record<string, string> }): Promise<StoredVersion>;
   publishVersion(id: Identity | null, args: { eventId: string; versionId: string; expectedRevision: number }): Promise<{ event: StoredEvent; version: StoredVersion }>;
@@ -88,7 +89,12 @@ export interface Ops {
   guestLookup(token: string): Promise<{ ok: true; data: GuestViewData } | { ok: false; error: string }>;
 }
 
-export function makeOps(repo: Repo, clock: () => Date = () => new Date()): Ops {
+/** A Lambda reply may not pass 6 MB (5 MB in AppSync) and quotes are escaped on the way, so keep well below. */
+export const MAX_REPLY_BYTES = 3_000_000;
+const ORIGINS: VersionOrigin[] = ['solve', 'repair', 'manual', 'rollback'];
+const ENGINES: PlanVersion['engine'][] = ['aws-lambda', 'browser', 'manual'];
+
+export function makeOps(repo: Repo, clock: () => Date = () => new Date(), opts: { maxReplyBytes?: number } = {}): Ops {
   const nowIso = () => clock().toISOString();
   return {
     async createEvent(rawId, args) {
@@ -143,8 +149,21 @@ export function makeOps(repo: Repo, clock: () => Date = () => new Date()): Ops {
     async getEvent(rawId, eventId) {
       const id = requireIdentity(rawId);
       const event = await ownedEvent(repo, id, eventId);
-      const versions = (await repo.listVersions(eventId)).filter((v) => ownsIt(id, v.owner)).sort((a, b) => a.versionNo - b.versionNo);
-      return { event, versions };
+      const all = (await repo.listVersions(eventId))
+        .filter((v) => ownsIt(id, v.owner))
+        .sort((a, b) => a.versionNo - b.versionNo)
+        // the event record decides which version is live
+        .map((v): StoredVersion => (v.id === event.publishedVersionId ? { ...v, state: 'published' } : v.state === 'published' ? { ...v, state: 'superseded' } : v));
+      // newest versions first, always with the live one, until the reply is full
+      let left = (opts.maxReplyBytes ?? Infinity) - bytes(event);
+      const keep = new Set<string>();
+      const live = all.find((v) => v.state === 'published');
+      for (const v of [...(live ? [live] : []), ...all.filter((x) => x !== live).reverse()]) {
+        left -= bytes(v);
+        if (left < 0 && keep.size >= 2) break;
+        keep.add(v.id);
+      }
+      return { event, versions: all.filter((v) => keep.has(v.id)), olderVersions: all.length - keep.size };
     },
 
     async deleteEvent(rawId, eventId) {
@@ -163,6 +182,8 @@ export function makeOps(repo: Repo, clock: () => Date = () => new Date()): Ops {
         if (typeof v !== 'string' || k.length > 64 || v.length > 64) throw new OpError('INVALID', 'assignment entries must be short strings.');
         assignment[k] = v;
       }
+      if (!ORIGINS.includes(args.origin) || !ENGINES.includes(args.engine)) throw new OpError('INVALID', 'Unknown plan origin or engine.');
+      if (args.previous !== undefined && (!args.previous || typeof args.previous !== 'object' || Object.values(args.previous).some((v) => typeof v !== 'string'))) throw new OpError('INVALID', 'previous must be an object of guestId → seatId.');
       const existing = await repo.listVersions(e.id);
       const versionNo = existing.reduce((mx, v) => Math.max(mx, v.versionNo), 0) + 1;
       const basedOn = args.basedOnVersionId && existing.some((v) => v.id === args.basedOnVersionId) ? args.basedOnVersionId : undefined;
@@ -194,13 +215,18 @@ export function makeOps(repo: Repo, clock: () => Date = () => new Date()): Ops {
       const chk = publishCheck(e, v); // independent revalidation of the stored assignment
       if (!chk.ok) throw new OpError('NOT_PUBLISHABLE', 'This plan cannot be published.', chk.reasons);
       const at = nowIso();
-      for (const old of await repo.listVersions(e.id)) {
-        if (old.state === 'published' && old.id !== v.id) await repo.putVersion({ ...old, state: 'superseded' });
-      }
       const published: StoredVersion = { ...v, report: chk.report, status: chk.report.status, state: 'published', publishedAt: at };
       await repo.putVersion(published);
       const next: StoredEvent = { ...e, publishedVersionId: v.id, revision: e.revision + 1, updatedAt: at };
-      await repo.putEvent(next, e.revision);
+      // The event record decides what guests see. If someone else changed it first, nothing is published.
+      try {
+        await repo.putEvent(next, e.revision);
+      } catch (err) {
+        await repo.putVersion(v);
+        throw err;
+      }
+      const old = e.publishedVersionId && e.publishedVersionId !== v.id ? await repo.getVersion(e.publishedVersionId) : undefined;
+      if (old) await repo.putVersion({ ...old, state: 'superseded' });
       return { event: next, version: published };
     },
 
@@ -226,24 +252,21 @@ export function makeOps(repo: Repo, clock: () => Date = () => new Date()): Ops {
       const e = await ownedEvent(repo, id, args.eventId);
       if (!e.publishedVersionId) throw new OpError('NOT_PUBLISHABLE', 'Publish a plan before creating guest links.');
       const days = Math.max(1, Math.min(90, Math.round(args.days ?? 30)));
-      // Old links for this event are revoked so only the new set works.
-      for (const inv of await repo.listInvitations(e.id)) if (!inv.revokedAt) await repo.putInvitation({ ...inv, revokedAt: nowIso() });
+      const old = (await repo.listInvitations(e.id)).filter((inv) => !inv.revokedAt);
       const guests: Guest[] = e.input.guests;
       const { invitations, tokens } = await createInvitations(e, guests, days, clock());
-      for (const inv of invitations) await repo.putInvitation({ ...inv, id: inv.tokenHash.slice(0, 32), owner: ownerValue(id) });
+      await repo.putInvitations(invitations.map((inv) => ({ ...inv, id: inv.tokenHash.slice(0, 32), owner: ownerValue(id) })));
+      // Old links are revoked only after the new set is stored, so a failure never leaves guests without a link.
+      await repo.putInvitations(old.map((inv) => ({ ...inv, revokedAt: nowIso() })));
       return tokens;
     },
 
     async revokeInvitations(rawId, args) {
       const id = requireIdentity(rawId);
       const e = await ownedEvent(repo, id, args.eventId);
-      let n = 0;
-      for (const inv of await repo.listInvitations(e.id))
-        if (!inv.revokedAt) {
-          await repo.putInvitation({ ...inv, revokedAt: nowIso() });
-          n++;
-        }
-      return n;
+      const open = (await repo.listInvitations(e.id)).filter((inv) => !inv.revokedAt);
+      await repo.putInvitations(open.map((inv) => ({ ...inv, revokedAt: nowIso() })));
+      return open.length;
     },
 
     async guestLookup(token) {
@@ -289,8 +312,8 @@ export class MemoryRepo implements Repo {
   async listVersions(eventId: string) {
     return [...this.versions.values()].filter((v) => v.eventId === eventId).map((v) => clone(v)!);
   }
-  async putInvitation(i: StoredInvitation) {
-    this.invitations.set(i.tokenHash, clone(i)!);
+  async putInvitations(list: StoredInvitation[]) {
+    for (const i of list) this.invitations.set(i.tokenHash, clone(i)!);
   }
   async getInvitationByHash(hash: string) {
     return clone(this.invitations.get(hash));

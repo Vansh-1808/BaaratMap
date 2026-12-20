@@ -3,7 +3,7 @@ import type { Planner } from '../lib/usePlanner';
 import type { SolveInput, Table, Zone } from '../../shared/types';
 import { comfortOf, generateHall, generateVenue, tableXY, isVerifiedAccessible, CELL_W, CELL_H, MARGIN_X, STAGE_H } from '../../shared/venue';
 import { capacityReport } from '../../shared/capacity';
-import { chairGrid, isChairMode, seatLabel, seatsOf, switchMode } from '../../shared/chairs';
+import { chairGrid, isChairId, isChairMode, seatLabel, seatsOf, switchMode } from '../../shared/chairs';
 import { AccessSection, accessSpaces, CapacitySection } from '../components/VenueAdvice';
 import { CHAIR_TOOLS, ChairCard, ChairLayoutForm, editLayout, markChair, type ChairTool } from '../components/ChairPanel';
 import { FloorPlan, ZoneLegend } from '../components/FloorPlan';
@@ -30,6 +30,16 @@ export function VenueStep({ P, next, back }: { P: Planner; next: () => void; bac
     setFeat(null);
   };
   const changeMode = (mode: 'table' | 'chair') => {
+    if ((mode === 'chair') === chairMode) return;
+    const to = mode === 'chair' ? 'chairs in rows' : 'tables';
+    const from = chairMode ? 'chair' : 'table';
+    const locks = input.constraints.filter((c) => c.type === 'pin' && isChairId(c.table) === chairMode).length;
+    const effects = [
+      P.latest && isChairMode(P.latest.input) === chairMode && `Version ${P.latest.versionNo} will be out of date, so you will need to generate a new plan.`,
+      locks > 0 && `${locks} ${from} lock${locks === 1 ? '' : 's'} will be paused until you switch back.`,
+      mode === 'chair' && !input.seating?.chairs && 'Wheelchair spaces in the new layout must be checked on site before they are used.',
+    ].filter(Boolean);
+    if (effects.length && !confirm(`Switch to ${to}?\n\n${effects.map((x) => `• ${x}`).join('\n')}\n\nYour ${from === 'chair' ? 'chair layout' : 'tables'}, guests and other rules are kept.${P.published ? ' Guests keep seeing the live version until you publish.' : ''}`)) return;
     P.updateInput((i) => switchMode(i, mode, capacityReport(i).recommended.chairs));
     setSel(null);
     setFeat(null);
@@ -322,7 +332,7 @@ function Comfort({ t, v }: { t: Table; v: NonNullable<SolveInput['venue']> }) {
         <li>Entrance draught {c.factors.entrance}</li>
         <li>Heaters +{c.factors.heaters}{c.nearestHeaterId ? ` (nearest ${c.nearestHeaterId})` : ''}</li>
       </ul>
-      <p className="small muted">Estimate only. Position {Math.round(x / CELL_W * 10) / 10}, {Math.round(y / CELL_H * 10) / 10} (table widths).</p>
+      <p className="small muted">Estimate only.{isChairId(t.id) ? '' : ` Position ${Math.round((x / CELL_W) * 10) / 10}, ${Math.round((y / CELL_H) * 10) / 10} (table widths).`}</p>
     </div>
   );
 }

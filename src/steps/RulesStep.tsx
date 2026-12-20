@@ -17,7 +17,8 @@ export function RulesStep({ P, next, back, useCloud }: { P: Planner; next: () =>
   const input = P.event!.input;
   const attending = useMemo(() => input.guests.filter((g) => g.rsvp !== 'no'), [input.guests]);
   const byId = useMemo(() => new Map(input.guests.map((g) => [g.id, g])), [input.guests]);
-  const [text, setText] = useState(P.event!.synthetic ? SAMPLE_WISHES : '');
+  const layout = P.event!.input.seating?.mode === 'chair' ? P.event!.input.seating.chairs : undefined;
+  const [text, setText] = useState(P.event!.synthetic ? (layout ? SAMPLE_WISHES.replace('alag tables pe', 'alag rows mein') : SAMPLE_WISHES) : '');
   const [parse, setParse] = useState<(DraftParse & { ms: number; note?: string; correlationId?: string }) | null>(null);
   const [drafts, setDrafts] = useState<RuleDraft[]>([]);
   const [confirmHard, setConfirmHard] = useState<Record<string, boolean>>({});
@@ -83,7 +84,7 @@ export function RulesStep({ P, next, back, useCloud }: { P: Planner; next: () =>
       <StepHeader
         id="h-rules"
         title="Rules"
-        sub="Write the family's wishes in plain English or Hinglish. Each becomes a rule you review before it counts."
+        sub={`Write the family's wishes in plain English or Hinglish. Each becomes a rule you review before it counts.${layout ? ` In chairs, “together” means touching chairs and “apart” means at least ${layout.apartRows} row${layout.apartRows === 1 ? '' : 's'} or ${layout.apartChairs} chair widths away.` : ''}`}
         actions={
           <button type="button" className="primary" onClick={next}>
             Continue to seating <Icon name="chevronRight" />

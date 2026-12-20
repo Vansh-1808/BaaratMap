@@ -135,3 +135,47 @@ Environment: macOS, Apple M1 Pro, Node 26.10.0, installed Chrome, local demo mod
 | Lambda handlers run locally, including refusing a caller with no identity | pass |
 | Cognito sign-in, DynamoDB saves, solve Lambda, Bedrock, CloudWatch on the deployed app | **not tested**: needs a signed-in account |
 | Lambda solve times | **not measured** |
+
+---
+
+## Final polish before release (2026-12-20, branch `polish/baaratmap-release`)
+Environment: macOS, Apple M1 Pro, Node 26.10.0, installed Chrome. Nobody was signed in to AWS.
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npm run build` | pass |
+| Legacy solver suite | "All checks passed" |
+| Vitest | 174/174 in 10 files |
+| Playwright | 20/20 |
+| `npm audit --omit=dev` | 0 vulnerabilities |
+| `npm audit` including build tools | 62 (7 critical), in packages that are not shipped to the browser; automatic fixes are breaking, so not applied |
+| Secret scan: files, git history, local build, live bundle | no AWS secrets. The public AppSync guest key is in the bundle by design |
+| 390, 768 and 1440 px in both modes: guests, venue, rules, seating, publish, guest page, wedding day | no page overflow, no page errors |
+
+### 428-guest sample in Chrome
+| Result | Table Mode | Chair Mode |
+|---|---|---|
+| Seated | 428/428 | 428/428 |
+| Wheelchair users in verified spaces | 5/5 | 5/5 |
+| Families together | 67/75 (6 are too big for one table) | 74/75 |
+| Elders in warm seats | 37/43 | 42/43 |
+| Solver time | 315 ms | 276 to 282 ms |
+
+Emergencies on this sample, replayed in Node: each of the 6 heaters failing and each accessible table or walkway blocked. Minimum disruption moved 0 to 5 guests; a fresh re-solve moved 392 to 424. The earlier live result of 7 moved against 416 (98.3%) falls in the same range, but its exact incident was not recorded, so that pair was not reproduced.
+
+### Before and after
+| | Before | After |
+|---|---|---|
+| First guest links for 2,000 households, 5 ms per simulated write | 12.6 s | 0.6 s |
+| Replacing those links (the Lambda limit is 20 s) | 25.1 s | 1.1 s |
+| Opening a wedding with many large versions | grows without limit; about 20 versions of 2,000 guests pass the 5 MB reply limit | reply kept near 3 MB |
+| Scrolling the map with one finger on a phone | did not scroll | scrolls |
+
+### Live API without signing in
+| Call | Result |
+|---|---|
+| Guest lookup with a wrong token | refused, no detail |
+| Planner query, planner mutation, solve, Bedrock, list weddings, list invitations, with the guest key | all "Unauthorized" |
+| Any call with no key | 401 |
+
+**Not verified:** sign-up and sign-in, DynamoDB saves and recovery, Lambda solve times, Bedrock, publish and rollback on AWS, QR links across devices, `createEvent` on the deployed backend, CloudWatch logs, and isolation between two real accounts. These need a signed-in test account.

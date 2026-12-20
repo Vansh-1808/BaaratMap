@@ -5,8 +5,12 @@
  */
 import { MemoryRepo, type StoredEvent, type StoredInvitation, type StoredVersion } from '../../shared/ops';
 
+// These keys keep the app's first name on purpose: renaming them would lose weddings saved in browsers.
 const KEY = 'shaadi-seating-solver:v2';
 const OPT_IN = 'shaadi-seating-solver:persist-real-data';
+
+/** Sent once when the browser refuses to store more, so the planner is told instead of losing work quietly. */
+export const STORAGE_FULL = 'baaratmap:storage-full';
 
 export const persistOptIn = {
   get: () => {
@@ -27,6 +31,7 @@ export const persistOptIn = {
 };
 
 export class LocalRepo extends MemoryRepo {
+  private full = false;
   constructor() {
     super();
     try {
@@ -53,8 +58,11 @@ export class LocalRepo extends MemoryRepo {
           invitations: [...this.invitations.values()].filter((i) => keep.has(i.eventId)),
         }),
       );
+      this.full = false;
       return true;
     } catch {
+      if (!this.full) window.dispatchEvent(new Event(STORAGE_FULL));
+      this.full = true;
       return false; // quota or private mode: keep working in memory
     }
   }
@@ -70,8 +78,8 @@ export class LocalRepo extends MemoryRepo {
     await super.putVersion(v);
     this.persist();
   }
-  async putInvitation(i: StoredInvitation) {
-    await super.putInvitation(i);
+  async putInvitations(list: StoredInvitation[]) {
+    await super.putInvitations(list);
     this.persist();
   }
 }

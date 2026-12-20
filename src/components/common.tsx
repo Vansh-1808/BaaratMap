@@ -149,18 +149,18 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : 'N/A');
 
-export function MetricsGrid({ m, compact }: { m: Metrics; compact?: boolean }) {
+export function MetricsGrid({ m, compact, chair }: { m: Metrics; compact?: boolean; chair?: boolean }) {
   const items: Array<{ k: string; v: string; sub?: string; tone?: 'ok' | 'warn' | 'bad' }> = [
     { k: 'Seated', v: `${m.assigned}/${m.attending}`, sub: pct(m.assigned, m.attending), tone: m.unseated ? 'bad' : 'ok' },
-    { k: 'Seat units', v: `${m.seatUnitsUsed}/${m.seatUnitsAvailable}`, sub: 'used / available' },
-    { k: 'Wheelchair users at verified access', v: m.wheelchair.total ? `${m.wheelchair.compliant}/${m.wheelchair.total}` : 'N/A', sub: m.wheelchair.unseated ? `${m.wheelchair.unseated} unseated` : undefined, tone: !m.wheelchair.total ? undefined : m.wheelchair.compliant < m.wheelchair.total ? 'bad' : 'ok' },
+    { k: chair ? 'Chairs' : 'Seat units', v: `${m.seatUnitsUsed}/${m.seatUnitsAvailable}`, sub: 'used / available' },
+    { k: chair ? 'Wheelchair users in verified spaces' : 'Wheelchair users at verified access', v: m.wheelchair.total ? `${m.wheelchair.compliant}/${m.wheelchair.total}` : 'N/A', sub: m.wheelchair.unseated ? `${m.wheelchair.unseated} unseated` : undefined, tone: !m.wheelchair.total ? undefined : m.wheelchair.compliant < m.wheelchair.total ? 'bad' : 'ok' },
     { k: 'Elders in warm zones', v: m.elders.total ? `${m.elders.warm}/${m.elders.total}` : 'N/A', sub: `${m.elders.normal} normal · ${m.elders.draughty} draughty${m.elders.unseated ? ` · ${m.elders.unseated} unseated` : ''}`, tone: m.elders.draughty ? 'warn' : 'ok' },
-    { k: 'Families fully together', v: m.families.total ? `${m.families.together}/${m.families.total}` : 'N/A', sub: `${m.families.unavoidableSplit} too big for one table · ${m.families.intentionallySeparated} split by a rule` },
+    { k: 'Families fully together', v: m.families.total ? `${m.families.together}/${m.families.total}` : 'N/A', sub: `${chair ? 'in touching chairs' : `${m.families.unavoidableSplit} too big for one table`} · ${m.families.intentionallySeparated} split by a rule` },
     { k: 'Mandatory rules met', v: m.constraints.hardTotal ? `${m.constraints.hardMet}/${m.constraints.hardTotal}` : 'N/A', tone: !m.constraints.hardTotal ? undefined : m.constraints.hardMet < m.constraints.hardTotal ? 'bad' : 'ok' },
     { k: 'Preferences met', v: m.constraints.softTotal ? `${m.constraints.softMet}/${m.constraints.softTotal}` : 'N/A' },
   ];
   if (m.stability)
-    items.push({ k: 'Kept their table', v: m.stability.retentionRate === null ? 'N/A' : `${(m.stability.retentionRate * 100).toFixed(1)}%`, sub: `${m.stability.relocated} moved · ${m.stability.newArrivals} new · ${m.stability.cancelled} cancelled` });
+    items.push({ k: chair ? 'Kept their chair' : 'Kept their table', v: m.stability.retentionRate === null ? 'N/A' : `${(m.stability.retentionRate * 100).toFixed(1)}%`, sub: `${m.stability.relocated} moved · ${m.stability.newArrivals} new · ${m.stability.cancelled} cancelled` });
   return (
     <dl className={`metrics ${compact ? 'compact' : ''}`}>
       {items.map((i) => (

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Table, Venue } from '../../shared/types';
 import { comfortOf, isVerifiedAccessible, tableXY } from '../../shared/venue';
 import { isChairId, type Chair } from '../../shared/chairs';
@@ -37,7 +37,12 @@ export function FloorPlan(p: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<{ kind: 'table' | 'feature'; id: string; x: number; y: number; moved: boolean } | null>(null);
   // small screens start zoomed in (the map scrolls inside its frame, never the page)
-  const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.8 : 1));
+  // chairs are much smaller than tables, so they need more zoom to be read and tapped
+  const chairs = p.tables.length > 0 && isChairId(p.tables[0].id);
+  const [maxZoom, step] = chairs ? [6, 0.5] : [3, 0.2];
+  const startZoom = () => (typeof window !== 'undefined' && window.innerWidth < 640 ? (chairs ? 3 : 1.8) : 1);
+  const [zoom, setZoom] = useState(startZoom);
+  useEffect(() => setZoom(startZoom()), [chairs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bounds = useMemo(() => {
     if (p.venue) return { w: p.venue.width, h: p.venue.height };
@@ -92,16 +97,15 @@ export function FloorPlan(p: Props) {
     }
   };
 
-  const chairs = p.tables.length > 0 && isChairId(p.tables[0].id);
   const pos = (t: Table) => (drag?.kind === 'table' && drag.id === t.id ? { x: drag.x, y: drag.y } : tableXY(t));
   const fpos = (f: { id: string; x: number; y: number }) => (drag?.kind === 'feature' && drag.id === f.id ? { x: drag.x, y: drag.y } : f);
 
   return (
-    <div className="floorplan">
+    <div className={`floorplan ${p.mode === 'edit' ? 'editing' : ''}`}>
       <div className="fp-zoom" role="group" aria-label="Zoom">
-        <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} aria-label="Zoom out"><Icon name="zoomOut" size={16} /></button>
+        <button type="button" onClick={() => setZoom((z) => Math.max(z > 1 ? 1 : 0.6, +(z - (z > 1 ? step : 0.2)).toFixed(1)))} aria-label="Zoom out"><Icon name="zoomOut" size={16} /></button>
         <span aria-live="polite" className="zoom-val">{Math.round(zoom * 100)}%</span>
-        <button type="button" onClick={() => setZoom((z) => Math.min(3, +(z + 0.2).toFixed(1)))} aria-label="Zoom in"><Icon name="zoomIn" size={16} /></button>
+        <button type="button" onClick={() => setZoom((z) => Math.min(maxZoom, +(z + step).toFixed(1)))} aria-label="Zoom in"><Icon name="zoomIn" size={16} /></button>
         <button type="button" onClick={() => setZoom(1)} aria-label="Fit map to frame">Fit</button>
       </div>
       <div className="fp-scroll">

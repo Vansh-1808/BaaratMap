@@ -5,6 +5,7 @@ import { inputHash } from '../../shared/hash';
 import { snapshotInput, type VersionOrigin } from '../../shared/plan';
 import type { PlannerBackend } from './backend';
 import { runSolve } from './solverClient';
+import { STORAGE_FULL } from './localRepo';
 
 export interface Toast {
   id: number;
@@ -31,6 +32,7 @@ export function usePlanner(backend: PlannerBackend) {
   const [events, setEvents] = useState<Awaited<ReturnType<PlannerBackend['listEvents']>>>([]);
   const [event, setEventState] = useState<StoredEvent | null>(null);
   const [versions, setVersions] = useState<StoredVersion[]>([]);
+  const [olderVersions, setOlderVersions] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [lastRun, setLastRun] = useState<LastRun | null>(null);
@@ -66,16 +68,29 @@ export function usePlanner(backend: PlannerBackend) {
     void refreshList();
   }, [refreshList]);
 
+  useEffect(() => {
+    const full = () => toast('error', 'This browser is out of storage space, so your latest changes are only in this tab. Download the CSV roster, then delete an old wedding or sign in.');
+    window.addEventListener(STORAGE_FULL, full);
+    return () => window.removeEventListener(STORAGE_FULL, full);
+  }, [toast]);
+
   const open = useCallback(
-    async (eventId: string) => {
-      const { event: e, versions: v } = await backend.getEvent(eventId);
+    async (eventId: string): Promise<boolean> => {
+      const got = await backend.getEvent(eventId).catch((err) => {
+        toast('error', `Could not open this wedding: ${errText(err)}`, errDetails(err));
+        return null;
+      });
+      if (!got) return false;
+      const { event: e, versions: v } = got;
+      setOlderVersions(got.olderVersions ?? 0);
       setEvent(e);
       savedRevision.current = e.revision;
       savedHash.current = inputHash(snapshotInput(e.input));
       setVersions(v);
       setLastRun(null);
+      return true;
     },
-    [backend],
+    [backend, toast],
   );
 
   /** Persist pending edits now (serialised; revision-checked). */
@@ -258,6 +273,7 @@ export function usePlanner(backend: PlannerBackend) {
     events,
     event,
     versions,
+    olderVersions,
     latest,
     published,
     currentHash,

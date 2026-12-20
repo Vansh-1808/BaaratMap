@@ -55,3 +55,22 @@ test('T28 every button and form control has an accessible name', async ({ page }
     expect(unnamed, `unnamed controls on ${step}`).toEqual([]);
   }
 });
+
+test('phone: one finger scrolls the map, chairs are big enough to tap, and nothing overflows', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  page.on('dialog', (d) => d.accept());
+  await startSample(page);
+  await goStep(page, /Venue/);
+  await page.getByRole('radio', { name: 'Chairs in rows' }).click();
+  const chair = page.locator('.fp-chair').nth(2);
+  await chair.scrollIntoViewIfNeeded();
+  expect((await chair.boundingBox())!.width).toBeGreaterThanOrEqual(22);
+  const map = page.locator('.fp-scroll');
+  const box = (await map.boundingBox())!;
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Input.synthesizeScrollGesture', { x: box.x + box.width / 2, y: Math.max(box.y, 0) + 200, xDistance: -150, yDistance: -150, gestureSourceType: 'touch' });
+  expect(await map.evaluate((e) => e.scrollLeft + e.scrollTop)).toBeGreaterThan(50);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  await ctx.close();
+});

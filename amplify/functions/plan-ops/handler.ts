@@ -1,4 +1,4 @@
-import { makeOps, OpError, type Identity, type Repo } from '../../../shared/ops';
+import { makeOps, MAX_REPLY_BYTES, OpError, type Identity, type Repo } from '../../../shared/ops';
 import { LIMITS } from '../../../shared/types';
 import { dynamoRepo } from '../dynamo-repo';
 import { log } from '../shared-log';
@@ -16,7 +16,7 @@ const MUTATIONS = new Set(['createEvent', 'saveEvent', 'deleteEvent', 'saveVersi
 
 /** Build the plan-ops AppSync handler around a repository (DynamoDB in AWS, MemoryRepo in tests). */
 export function makePlanOpsHandler(repo: Repo) {
-  const ops = makeOps(repo);
+  const ops = makeOps(repo, undefined, { maxReplyBytes: MAX_REPLY_BYTES });
 
   return async (event: AppSyncEvent, context: { awsRequestId: string }) => {
     const t0 = Date.now();

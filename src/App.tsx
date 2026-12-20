@@ -124,8 +124,8 @@ function PlannerApp(props: { backend: PlannerBackend; user: string | null; onSig
     <div className="app">
       <a href="#main" className="skip">Skip to content</a>
       <header className={`topbar${P.event ? '' : ' landing-top'}`}>
-        <button type="button" className="brand" onClick={() => P.close()} aria-label="Shaadi Seating Solver — all weddings">
-          <Icon name="diya" size={22} /> <span className="brand-text">Shaadi Seating</span>
+        <button type="button" className="brand" onClick={() => P.close()} aria-label="BaaratMap, all weddings">
+          <Icon name="diya" size={22} /> <span className="brand-text">BaaratMap</span>
         </button>
         {P.event && (
           <div className="event-title" title={P.event.title}>

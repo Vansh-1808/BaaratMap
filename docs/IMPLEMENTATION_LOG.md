@@ -264,3 +264,17 @@ Scope: only the landing page (`src/steps/WelcomeStep.tsx`) and new landing-only 
 - **Performance:** 2,000 guests solve in about 3 s (tables) and 4.6 s (chairs) in Node, and the largest record is 262 KB against a 380 KB budget, so the storage design is unchanged. The chair map draws in about 0.1 s in Chrome.
 - **Older backend:** a Lambda result that ignores the chair layout is refused and the browser result is labelled as such.
 - **Not added:** dragging individual chairs, curved rows, and different row lengths (mark chairs unavailable instead).
+
+---
+
+## Final polish (branch `polish/baaratmap-release`)
+- **Name:** BaaratMap everywhere, including the title, page description and exported files. The browser storage keys keep their first name so saved weddings still open.
+- **Landing page:** one card each for Table Mode and Chair Mode. All numbers come from `src/landing/benchmarks.json`, which the benchmark writes.
+- **Wording:** metrics, map labels, comparisons, invitations and repairs follow the seating type of the plan being shown, not only of the venue.
+- **Switching modes** asks first and lists what is affected. An out-of-date plan is labelled with its version number next to today's needs. A repair is not offered against a live plan of the other type.
+- **Guest links** are written 25 at a time, and old links are revoked only after the new ones are stored.
+- **Long histories:** the API returns the newest versions and the live one within about 3 MB.
+- **Publishing:** the event record alone decides which version is live, so a conflict cannot leave two versions marked as published.
+- **Errors:** an ended session, no network, a timeout, full browser storage and a wedding that fails to open each say what happened and what to do.
+- **Phones:** one finger scrolls the map, and chairs start larger.
+- **Recommended, not done because they change infrastructure:** CloudWatch log retention and alarms, AppSync rate limiting, reserved Lambda concurrency, HSTS and a content security policy.

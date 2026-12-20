@@ -187,7 +187,7 @@ function matchWish(s: string, seating: boolean): { type: DraftType | 'cold'; peo
   const V = '(?:bithao|bithana|bitha do|bitha dena|bithaiye|bithayein|rakho|rakhna|rakhiye|baithao|baithana|baithenge|baithein|do|dena|dijiye)';
   const on = (src: string) => s.match(new RegExp(`^${src}$`, 'i'));
   // ---- Hinglish ----
-  if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:alag[- ]alag|alag|door[- ]door)(?:\\s+(?:tables?|mez|jagah))?(?:\\s+(?:pe|par|mein|me))?(?:\\s+${V})?`))) return { type: 'apart', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:alag[- ]alag|alag|door[- ]door)(?:\\s+(?:tables?|rows?|lines?|chairs?|mez|jagah))?(?:\\s+(?:pe|par|mein|me))?(?:\\s+${V})?`))) return { type: 'apart', people: people(m[1]) };
   if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:heater|angeethi|garam\\s+jagah|garmi)\\s*(?:ke|ki|wali)?\\s*(?:paas|pass|nazdeek|jagah)?(?:\\s+(?:pe|par|mein|me))?(?:\\s+${V})?`))) return { type: 'warm', people: people(m[1]) };
   if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:darwaze|darwaza|gate|hawa|thand)\\s+(?:se\\s+)?(?:door|dur)(?:\\s+${V})?`))) return { type: 'warm', people: people(m[1]) };
   if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:darwaze|darwaza|gate)\\s+ke\\s+(?:paas|pass|nazdeek)(?:\\s+${V})?`))) return { type: 'cold', people: people(m[1]) };
@@ -195,7 +195,7 @@ function matchWish(s: string, seating: boolean): { type: DraftType | 'cold'; peo
   if ((m = on(`(.+?)\\s+ko\\s+(.+?)\\s+ke\\s+(?:saath|sath|paas|pass)(?:\\s+${V})?`))) return { type: 'together', people: [...people(m[1]), ...people(m[2])] };
   if ((m = on(`(.+?)\\s+(?:ko\\s+)?(?:ek\\s+saath|saath\\s+mein|saath|sath|(?:ek|same)\\s+(?:hi\\s+)?table\\s+(?:pe|par))(?:\\s+${V})?`))) return { type: 'together', people: people(m[1]) };
   // ---- English ----
-  if ((m = on(`(.+?)\\s+(?:apart|separately|(?:at|on) (?:separate|different) tables|away from each other)`))) return { type: 'apart', people: people(m[1]) };
+  if ((m = on(`(.+?)\\s+(?:apart|separately|(?:at|on|in) (?:separate|different) (?:tables|rows|lines)|away from each other)`))) return { type: 'apart', people: people(m[1]) };
   if ((m = on(`separate\\s+(.+?)\\s+(?:from|and)\\s+(.+)`))) return { type: 'apart', people: [...people(m[1]), ...people(m[2])] };
   if ((m = on(`separate\\s+(.+)`))) return { type: 'apart', people: people(m[1]) };
   if ((m = on(`(.+?)\\s+(?:near|close to|in front of|by|next to)\\s+(?:the\\s+)?(?:stage|mandap|couple)`))) return { type: 'nearStage', people: people(m[1]) };

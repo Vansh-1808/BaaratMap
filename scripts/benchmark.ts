@@ -191,4 +191,16 @@ const md = [
   '',
 ];
 writeFileSync('docs/BENCHMARKS.md', md.join('\n'));
-console.log('wrote docs/BENCHMARKS.md');
+{
+  const find = (mode: string, scenario: string) => rows.find((r) => r.mode === mode && r.scenario === scenario)!;
+  const [t, c] = [find('Table', 'T01 sample wedding'), find('Chair', 'T01 sample wedding')];
+  const valid = [t, c].reduce((s, r) => s + (r.hard ? 0 : +r.complete.split('/')[0]), 0);
+  const full = rows.filter((r) => r.complete === `${r.runs}/${r.runs}` && !r.hard);
+  const modes = (n: number) => new Set(full.filter((r) => r.guests === n).map((r) => r.mode)).size;
+  const e = reps.find((r) => r.incident.startsWith('T09'))!;
+  writeFileSync(
+    'src/landing/benchmarks.json',
+    JSON.stringify({ sampleGuests: t.guests, sampleRuns: t.runs + c.runs, validRuns: valid, solveMedianMs: t.medianMs, chairMedianMs: c.medianMs, largestGuests: Math.max(...full.map((r) => r.guests).filter((n) => modes(n) === 2)), emergency: { fresh: e.freshMoved, repair: e.minDisruptionMoved, retention: parseFloat(e.retention) } }, null, 2) + '\n',
+  );
+}
+console.log('wrote docs/BENCHMARKS.md and src/landing/benchmarks.json');

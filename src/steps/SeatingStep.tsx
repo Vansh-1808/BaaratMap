@@ -83,7 +83,10 @@ export function SeatingStep({ P, next, back, useCloud, openVenue }: { P: Planner
   const [fixFor, setFixFor] = useState<{ card: ConflictCard; fix: Fix } | null>(null);
   const byId = useMemo(() => new Map(input.guests.map((g) => [g.id, g])), [input.guests]);
   const occ = useMemo(() => occupancyOf(v, input.guests, input.settings.wheelchairSeats, seats), [v, input, seats]);
-  const short = useMemo(() => capacityReport(input).blockers, [input]);
+  const cap = useMemo(() => capacityReport(input), [input]);
+  const short = cap.blockers;
+  const planChairs = v ? isChairMode(v.input) : chairMode;
+  const otherMode = planChairs !== chairMode;
   const cards = useMemo(() => (v && !stale ? buildConflictCards(input, asResult(v)) : []), [v, stale, input]);
   const blockers = cards.filter((c) => c.severity === 'blocker');
   const warnings = cards.filter((c) => c.severity === 'warning');
@@ -104,7 +107,7 @@ export function SeatingStep({ P, next, back, useCloud, openVenue }: { P: Planner
   const banner = !v
     ? null
     : stale
-      ? { tone: 'warn', icon: 'clock' as const, title: 'Out of date', text: 'Guests, venue or rules changed after this plan was made. This plan is out of date. Generate a new one before publishing.' }
+      ? { tone: 'warn', icon: 'clock' as const, title: 'Out of date', text: otherMode ? `This plan seats guests ${planChairs ? 'in chairs' : 'at tables'}, but the venue is now set to ${chairMode ? 'chairs in rows' : 'tables'}. Generate a new plan before publishing.` : 'Guests, venue or rules changed after this plan was made. This plan is out of date. Generate a new one before publishing.' }
       : v.status === 'FEASIBLE_COMPLETE'
         ? { tone: 'ok', icon: 'check' as const, title: live ? 'Published' : 'Ready to publish', text: live ? 'This is the plan guests see.' : 'Everyone is seated and every mandatory rule holds.' }
         : { tone: 'bad', icon: 'alert' as const, title: `${v.report.unseated.length} guest${v.report.unseated.length === 1 ? '' : 's'} still need a seat`, text: 'The plan is safe but incomplete. See what is blocking below.' };
@@ -170,7 +173,13 @@ export function SeatingStep({ P, next, back, useCloud, openVenue }: { P: Planner
             </div>
           </div>
 
-          <KeyMetrics m={v.report.metrics} chair={isChairMode(v.input)} />
+          {stale && (
+            <p className="small warn-text old-results">
+              <b>Results of version {v.versionNo}, before your latest changes.</b> Now: {cap.unitsNeeded} {chairMode ? 'chairs' : 'seats'} needed, {cap.unitsAvailable} available, {cap.verifiedSpaces} verified wheelchair space{cap.verifiedSpaces === 1 ? '' : 's'} for {cap.wheelchairUsers} wheelchair user{cap.wheelchairUsers === 1 ? '' : 's'}.
+              {otherMode && ' The map below shows the new layout with nobody placed yet.'}
+            </p>
+          )}
+          <KeyMetrics m={v.report.metrics} chair={planChairs} />
 
           {blockers.length > 0 && (
             <Section title="Must fix" count={blockers.length} tone="bad">
@@ -206,7 +215,8 @@ export function SeatingStep({ P, next, back, useCloud, openVenue }: { P: Planner
           </div>
 
           <Section title="Details & notes" defaultOpen={false}>
-            <MetricsGrid m={v.report.metrics} compact />
+            {stale && <p className="small warn-text">These details are for version {v.versionNo}, before your latest changes.</p>}
+            <MetricsGrid m={v.report.metrics} compact chair={planChairs} />
             {v.report.unseated.length > 0 && (
               <>
                 <h3>Guests without a seat</h3>
@@ -384,7 +394,7 @@ function TableDrawer({ P, v, tableId, stale, onClose }: { P: Planner; v: PlanVer
           <h2 id="drawer-title">{seatLabel(t.id, input.tables)}</h2>
           {chairMode ? <p className="small muted">{occ.get(t.id)?.label ?? 'Nobody sits here'} · everyone in this row is listed below</p> : <p className="small muted">{seated.length} guests · {t.capacity} seats{t.accessible ? (t.accessVerified ? ' · wheelchair access verified' : ' · access not verified') : ''}{t.nearStage ? ' · near stage' : ''}</p>}
         </div>
-        <button type="button" className="icon" onClick={onClose} aria-label="Close table details"><Icon name="x" /></button>
+        <button type="button" className="icon" onClick={onClose} aria-label={chairMode ? 'Close row details' : 'Close table details'}><Icon name="x" /></button>
       </header>
       {stale && <p className="small warn-text">This plan is out of date — generate a new one before moving guests.</p>}
       <ul className="seat-list">
