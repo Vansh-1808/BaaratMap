@@ -598,3 +598,28 @@ blockquote { margin: 0; color: var(--muted); font-style: italic; border-left: 2p
   body.print-staff #staff-list { position: absolute; left: 0; top: 0; width: 100%; }
   body.print-staff #staff-list button { display: none; }
 }
+
+/* ---------- unsaved local wedding ---------- */
+.unsaved { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding: 8px 20px; background: var(--warn-50); border-bottom: 1px solid #f0dcaa; font-size: 0.92rem; }
+
+/* ---------- sign-in (Amplify UI) ----------
+   Amplify resolves its component colours on :root, so its palette has to be replaced there. */
+html:root {
+  --amplify-colors-primary-10: var(--burgundy-50);
+  --amplify-colors-primary-20: var(--burgundy-100);
+  --amplify-colors-primary-40: #cf9aa6;
+  --amplify-colors-primary-60: #a65468;
+  --amplify-colors-primary-80: var(--burgundy);
+  --amplify-colors-primary-90: var(--burgundy-700);
+  --amplify-colors-primary-100: var(--burgundy-700);
+  --amplify-colors-font-interactive: var(--burgundy);
+  --amplify-colors-font-hover: var(--burgundy-700);
+  --amplify-colors-font-focus: var(--burgundy-700);
+  --amplify-colors-font-active: var(--burgundy-700);
+  --amplify-colors-border-focus: var(--burgundy);
+  --amplify-components-authenticator-router-border-color: var(--line);
+  --amplify-components-authenticator-router-box-shadow: none;
+  --amplify-components-authenticator-state-inactive-background-color: var(--line-2);
+  --amplify-fonts-default-variable: var(--sans);
+  --amplify-fonts-default-static: var(--sans);
+}

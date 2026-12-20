@@ -5,7 +5,7 @@
  * outweigh a higher one in practice):
  *   1. Mandatory feasibility (HARD = 100 000): capacity, wheelchair spaces at VERIFIED accessible
  *      tables, keep-apart, locks (pins), mandatory together / warm / near-stage rules.
- *   2. Seat everyone (UNSEATED = 50 000 per guest) and declared comfort wishes (warm 600, stage 400).
+ *   2. Seat everyone (UNSEATED = 40 000 per guest, more for wheelchair users and elders) and declared comfort wishes (warm 600, stage 400).
  *   3. Stability in repair mode (minDisruption: 250 per moved guest; maxComfort: 12).
  *   4. Preferences: soft together/apart 300, families together (distance-aware), elders out of
  *      draughty zones, VIPs near the stage.
@@ -27,7 +27,12 @@ export const generateHall = genHall;
 export const attendingGuests = attending;
 
 const HARD = 100_000;
-const UNSEATED_COST = 50_000;
+const UNSEATED_COST = 40_000;
+// Who keeps a seat when the venue is short. A wheelchair user takes two seat units, so with equal
+// costs the search would always drop them first. Leaving one out costs more than leaving out two
+// other guests, but still less than HARD, so a mandatory rule is never broken to seat someone.
+const UNSEATED_WHEELCHAIR_EXTRA = 45_000;
+const UNSEATED_ELDER_EXTRA = 5_000;
 
 const W = {
   warmHardMiss: HARD,
@@ -45,6 +50,8 @@ const W = {
 };
 
 const MOVED: Record<SolveMode, number> = { fresh: 0, maxComfort: 12, minDisruption: 250 };
+// "Maximum comfort" must be willing to move an elder (and swap someone out) to reach a warm table.
+const ELDER_WARMTH: Record<SolveMode, number> = { fresh: 1, maxComfort: 7, minDisruption: 1 };
 
 interface Pair {
   j: number;
@@ -64,7 +71,11 @@ function mulberry32(seed: number) {
   };
 }
 
-export function solve(input: SolveInput): SolveResult {
+/**
+ * @param start optional starting assignment for a repair (defaults to `input.previous`). Stability is
+ *   always measured against `input.previous`, never against `start`.
+ */
+export function solve(input: SolveInput, start?: Record<string, string>): SolveResult {
   const t0 = Date.now();
   const { settings } = input;
   const mode: SolveMode = input.previous ? (settings.mode && settings.mode !== 'fresh' ? settings.mode : 'maxComfort') : 'fresh';
@@ -151,6 +162,7 @@ export function solve(input: SolveInput): SolveResult {
     });
   }
   const movedW = MOVED[mode];
+  const elderW = ELDER_WARMTH[mode];
   const wasSeated = (i: number) => !!input.previous && input.previous[guests[i].id] !== undefined;
 
   const unary = new Float64Array(n * (m + 1));
@@ -169,12 +181,12 @@ export function solve(input: SolveInput): SolveResult {
       if (warmSoft[i]) c += tb.zone === 'draughty' ? W.warmSoftDraughty : tb.zone === 'normal' ? W.warmSoftNormal : 0;
       if (stageHard[i] && !tb.nearStage) c += HARD;
       if (stageSoft[i] && !tb.nearStage) c += W.stageSoft;
-      if (elder) c += tb.zone === 'draughty' ? W.elderDraughty : tb.zone === 'normal' ? W.elderNormal : 0;
+      if (elder) c += elderW * (tb.zone === 'draughty' ? W.elderDraughty : tb.zone === 'normal' ? W.elderNormal : 0);
       if (vip && !tb.nearStage) c += W.vipNotNearStage;
       if (movedW && wasSeated(i) && prevIdx[i] !== t) c += movedW;
       unary[i * (m + 1) + t] = c;
     }
-    unary[i * (m + 1) + U] = UNSEATED_COST + (movedW && wasSeated(i) ? movedW : 0);
+    unary[i * (m + 1) + U] = UNSEATED_COST + (wheel[i] ? UNSEATED_WHEELCHAIR_EXTRA : 0) + (elder ? UNSEATED_ELDER_EXTRA : 0) + (movedW && wasSeated(i) ? movedW : 0);
   }
 
   // ---------- state ----------
@@ -234,7 +246,10 @@ export function solve(input: SolveInput): SolveResult {
   };
 
   // ---------- 1. initial placement ----------
-  for (let i = 0; i < n; i++) if (prevIdx[i] >= 0) apply(i, prevIdx[i]);
+  for (let i = 0; i < n; i++) {
+    const from = start ? tIndex.get(start[guests[i].id]) ?? -1 : prevIdx[i];
+    if (from >= 0) apply(i, from);
+  }
 
   const familySize = (i: number) => families.get(familyKey(guests[i]))!.length;
   const difficulty = (i: number) =>
@@ -265,7 +280,7 @@ export function solve(input: SolveInput): SolveResult {
 
   const blockFamilies = settings.keepFamiliesTogether ? [...families.values()].filter((f) => f.length >= 2 && maxTableCap > 1) : [];
   const effortScale = mode === 'minDisruption' ? 0.5 : 1;
-  const T0 = mode === 'minDisruption' ? 8 : 60;
+  const T0 = mode === 'minDisruption' || start ? 8 : 60;
   const T1 = 0.3;
 
   if (n > 1 && m > 0) {

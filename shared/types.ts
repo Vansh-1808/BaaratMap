@@ -218,7 +218,7 @@ export interface SolveResult {
   };
 }
 
-export const SOLVER_VERSION = '2.0.0';
+export const SOLVER_VERSION = '2.1.0';
 
 export const DEFAULT_SETTINGS: SolverSettings = {
   wheelchairSeats: 2,

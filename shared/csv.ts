@@ -3,7 +3,7 @@ import { GUEST_TAGS, LIMITS } from './types';
 import { fnv64 } from './hash';
 
 /** Minimal RFC-4180 CSV parser (quoted fields, escaped quotes, commas/newlines inside quotes). */
-export function parseCsv(text: string): { rows: string[][]; lineOf: number[] } {
+export function parseCsv(text: string, delimiter = ','): { rows: string[][]; lineOf: number[] } {
   const rows: string[][] = [];
   const lineOf: number[] = [];
   let row: string[] = [];
@@ -24,7 +24,7 @@ export function parseCsv(text: string): { rows: string[][]; lineOf: number[] } {
         field += c;
       }
     } else if (c === '"') q = true;
-    else if (c === ',') {
+    else if (c === delimiter) {
       row.push(field);
       field = '';
     } else if (c === '\n' || c === '\r') {
@@ -71,8 +71,53 @@ export function stableGuestId(name: string, family: string, dup: number): string
   return `g_${fnv64(`${name.toLowerCase()}|${family.toLowerCase()}|${dup}`).slice(0, 12)}`;
 }
 
+// Column titles people actually use, compared after lower-casing and removing spaces and punctuation.
+const HEADERS = {
+  id: ['id', 'guestid'],
+  name: ['name', 'guestname', 'guest', 'fullname', 'invitee', 'inviteename', 'naam', 'नाम'],
+  firstName: ['firstname', 'givenname'],
+  lastName: ['lastname', 'surname'],
+  family: ['family', 'familyname', 'familygroup', 'household', 'householdname', 'parivar', 'परिवार'],
+  side: ['side', 'brideorgroom', 'bridegroom', 'guestof', 'brideside', 'groomside'],
+  tags: ['tags', 'tag', 'needs', 'specialneeds'],
+  rsvp: ['rsvp', 'rsvpstatus', 'status', 'attending', 'attendance', 'coming', 'response'],
+} as const;
+type Column = keyof typeof HEADERS;
+const COLUMNS = Object.keys(HEADERS) as Column[];
+const headerKey = (h: string) => cleanText(h).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+
+function findColumns(row: string[]): Record<Column, number> {
+  const keys = row.map(headerKey);
+  const find = (c: Column) => {
+    for (const alias of HEADERS[c]) if (keys.includes(alias)) return keys.indexOf(alias);
+    return -1;
+  };
+  return Object.fromEntries(COLUMNS.map((c) => [c, find(c)])) as Record<Column, number>;
+}
+const recognised = (cols: Record<Column, number>) => COLUMNS.filter((c) => cols[c] >= 0).length;
+
+/** Excel in many regions saves "CSV" with semicolons or tabs. The header row tells which one. */
+function parseAnyDelimiter(text: string) {
+  const tries = [',', ';', '\t'].map((d) => {
+    const parsed = parseCsv(text, d);
+    const first = parsed.rows[0] ?? [];
+    return { ...parsed, known: recognised(findColumns(first)), width: first.length };
+  });
+  const byHeader = tries.reduce((best, t) => (t.known > best.known ? t : best));
+  if (byHeader.known > 0) return byHeader;
+  return tries.find((t) => t.width > 1) ?? tries[0]; // no header: tags also use ";", so a comma wins
+}
+
+const RSVP_WORDS: Record<string, Rsvp> = {
+  yes: 'yes', y: 'yes', true: 'yes', attending: 'yes', confirmed: 'yes', accepted: 'yes', coming: 'yes', haan: 'yes',
+  no: 'no', n: 'no', false: 'no', declined: 'no', 'not attending': 'no', 'not coming': 'no', regrets: 'no', nahi: 'no',
+  maybe: 'maybe', tentative: 'maybe', pending: 'maybe', 'not sure': 'maybe',
+};
+const TAG_WORDS: Record<string, GuestTag> = { elders: 'elder', elderly: 'elder', senior: 'elder', child: 'kid', children: 'kid', kids: 'kid' };
+
 /**
  * Expected header: name,family,side,tags,rsvp (optional: id). tags separated by ";".
+ * Common variations ("Guest Name", "RSVP status") and semicolon or tab separators are accepted.
  * Returns accepted guests plus row-numbered errors/warnings for the import preview.
  */
 export function importGuestsCsv(text: string): CsvImport {
@@ -81,14 +126,21 @@ export function importGuestsCsv(text: string): CsvImport {
   if (text.length > LIMITS.maxCsvBytes) {
     return { guests: [], errors: [{ line: 0, message: `File is larger than ${Math.round(LIMITS.maxCsvBytes / 1000)} KB.` }], warnings, stats: { rows: 0, accepted: 0, rejected: 0, attending: 0 } };
   }
-  const { rows, lineOf } = parseCsv(text);
+  if (/^(?:PK\u0003\u0004|%PDF)/.test(text) || text.includes('\u0000')) {
+    return { guests: [], errors: [{ line: 0, message: 'This is not a CSV file. If it is an Excel sheet, open it and choose “Save as” or “Download”, then CSV (UTF-8).' }], warnings, stats: { rows: 0, accepted: 0, rejected: 0, attending: 0 } };
+  }
+  const { rows, lineOf } = parseAnyDelimiter(text);
   if (!rows.length) return { guests: [], errors: [{ line: 0, message: 'The file is empty.' }], warnings, stats: { rows: 0, accepted: 0, rejected: 0, attending: 0 } };
 
-  const header = rows[0].map((h) => cleanText(h).toLowerCase());
-  const hasHeader = header.includes('name');
+  const found = findColumns(rows[0]);
+  const hasHeader = found.name >= 0 || found.firstName >= 0;
+  if (!hasHeader && recognised(found) >= 2) {
+    const n = rows.length - 1;
+    return { guests: [], errors: [{ line: lineOf[0], field: 'name', message: 'No name column found. Give the column with guest names the title “name”.' }], warnings, stats: { rows: n, accepted: 0, rejected: n, attending: 0 } };
+  }
   if (!hasHeader) warnings.push({ line: 1, message: 'No header row found; assuming columns name,family,side,tags,rsvp.' });
-  const col = (n: string, fallback: number) => (hasHeader ? header.indexOf(n) : fallback);
-  const ci = { id: col('id', -1), name: col('name', 0), family: col('family', 1), side: col('side', 2), tags: col('tags', 3), rsvp: col('rsvp', 4) };
+  const col = (n: Column, fallback: number) => (hasHeader ? found[n] : fallback);
+  const ci = { id: col('id', -1), name: col('name', 0), family: col('family', 1), side: col('side', 2), tags: col('tags', 3), rsvp: col('rsvp', 4), firstName: col('firstName', -1), lastName: col('lastName', -1) };
   const body = hasHeader ? rows.slice(1) : rows;
   const lines = hasHeader ? lineOf.slice(1) : lineOf;
   if (body.length > LIMITS.maxGuests) {
@@ -102,7 +154,7 @@ export function importGuestsCsv(text: string): CsvImport {
   body.forEach((r, k) => {
     const line = lines[k];
     const get = (key: keyof typeof ci) => (ci[key] >= 0 ? cleanText(r[ci[key]] ?? '') : '');
-    const name = get('name');
+    const name = get('name') || cleanText(`${get('firstName')} ${get('lastName')}`);
     if (!name) {
       errors.push({ line, field: 'name', message: 'Missing name — row skipped.' });
       return;
@@ -111,15 +163,15 @@ export function importGuestsCsv(text: string): CsvImport {
       errors.push({ line, field: 'name', message: `Name longer than ${LIMITS.maxNameLength} characters — row skipped.` });
       return;
     }
-    const family = get('family').slice(0, LIMITS.maxNameLength) || name;
+    const family = (get('family') || get('lastName')).slice(0, LIMITS.maxNameLength) || name;
 
-    const sideRaw = get('side').toLowerCase();
+    const sideRaw = get('side').toLowerCase().replace(/(?:['’]s)?(?: side| family)?$/, '');
     let side: Guest['side'] = 'both';
     if (sideRaw === 'bride' || sideRaw === 'groom' || sideRaw === 'both') side = sideRaw;
     else if (sideRaw) warnings.push({ line, field: 'side', message: `Unknown side "${sideRaw}" — using "both".` });
 
     const tags: GuestTag[] = [];
-    for (const t of get('tags').toLowerCase().split(/[;|/ ]+/).map((x) => x.trim()).filter(Boolean)) {
+    for (const t of get('tags').toLowerCase().split(/[;,|/ ]+/).filter(Boolean).map((x) => (Object.hasOwn(TAG_WORDS, x) ? TAG_WORDS[x] : x))) {
       if ((GUEST_TAGS as string[]).includes(t)) {
         if (!tags.includes(t as GuestTag)) tags.push(t as GuestTag);
       } else warnings.push({ line, field: 'tags', message: `Unknown tag "${t}" ignored (allowed: ${GUEST_TAGS.join(', ')}).` });
@@ -127,9 +179,7 @@ export function importGuestsCsv(text: string): CsvImport {
 
     const rsvpRaw = get('rsvp').toLowerCase();
     let rsvp: Rsvp = 'yes';
-    if (rsvpRaw === 'yes' || rsvpRaw === 'no' || rsvpRaw === 'maybe') rsvp = rsvpRaw;
-    else if (rsvpRaw === 'y') rsvp = 'yes';
-    else if (rsvpRaw === 'n') rsvp = 'no';
+    if (Object.hasOwn(RSVP_WORDS, rsvpRaw)) rsvp = RSVP_WORDS[rsvpRaw];
     else if (rsvpRaw) warnings.push({ line, field: 'rsvp', message: `Unknown RSVP "${rsvpRaw}" — treated as "yes". Check this guest.` });
 
     let id = get('id');

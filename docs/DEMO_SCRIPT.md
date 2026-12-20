@@ -1,6 +1,6 @@
 # Three-minute demo script
 
-Record on the **deployed** app if the AWS checklist in `DEPLOYMENT.md` has passed. If it has not, record in local demo mode and **say so on screen** ("running in the browser; AWS backend not shown"). Use the fictional sample only. Show real numbers from the screen; do not quote numbers you did not see.
+Record on the deployed app (https://main.d1bmjl27zv34cs.amplifyapp.com/) and **sign in first**: the video has to show AWS in use, and a QR link made without signing in will not open on a phone. Check the signed-in steps in `DEPLOYMENT.md` before recording. If they fail, record in local demo mode and **say so on screen** ("running in the browser; AWS backend not shown"). Use the fictional sample only. Show real numbers from the screen; do not quote numbers you did not see.
 
 | Time | Show | Say (natural, not word for word) |
 |---|---|---|

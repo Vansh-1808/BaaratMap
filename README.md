@@ -4,6 +4,8 @@
 
 Seating planner for large Indian winter weddings. It protects elderly guests from the cold, puts wheelchair users only at **verified** accessible tables, keeps families together and feuding relatives apart, and handles **wedding-day emergencies** without reshuffling hundreds of people. Guests scan a QR code and see their table.
 
+**Live site:** https://main.d1bmjl27zv34cs.amplifyapp.com/ (choose **Try a Sample Wedding**; no account needed)
+
 Built for **AWS Winter Hacks 2026** (WeMakeDevs × AWS Builder Center). Theme: winter and the festive season.
 
 ![Seating view](docs/evidence/ui-seating-1440.png)
@@ -22,9 +24,9 @@ A 400-guest December wedding has:
 Planners redo the chart by hand, and a fresh "auto-seat" reshuffles everyone, so the printed chart and place cards become useless.
 
 ## What it does (6 guided steps)
-1. **Guests.** Import a CSV with a row-numbered preview, or edit in place. Tags: elder, wheelchair, VIP, child.
+1. **Guests.** Import a CSV with a row-numbered preview, or edit in place. Common column titles ("Guest Name", "RSVP status") and semicolon files work; Excel workbooks are refused with instructions. Tags: elder, wheelchair, VIP, child.
 2. **Venue and winter comfort.** Drag tables, heaters and the entrance. Each table gets an explainable **comfort estimate** (0–100) from heater reach and entrance draught. Accessible tables count only after someone **verifies the route on site**.
-3. **Rules in plain language.** English or Hinglish, for example *"Dadi ko heater ke paas bithao, aur Ramesh uncle aur Suresh uncle ko alag tables pe bithana."*
+3. **Rules in plain language.** English, Hinglish or common Hindi, for example *"Dadi ko heater ke paas bithao, aur Ramesh uncle aur Suresh uncle ko alag tables pe bithana."*
    - Amazon Bedrock (Nova Lite) or the built-in parser turns wishes into **draft** rules.
    - The planner approves each draft and picks the right guest when a name is ambiguous.
    - Each rule is **mandatory** or a **preference**.
@@ -38,8 +40,8 @@ Guests open `/#/invite/<token>` on their phone and see only their household's ta
 
 | | Result |
 |---|---|
-| Sample wedding (428 attending, 44 tables) | 428/428 seated, 0 mandatory violations, 5/5 wheelchair users at verified access, median 652 ms (7 seeds, 2-vCPU machine) |
-| 1,000 / 2,000 guests | median 869 ms / 4,153 ms, all plans complete and valid |
+| Sample wedding (428 attending, 44 tables) | 428/428 seated, 0 mandatory violations, 5/5 wheelchair users at verified access, median 487 ms (7 seeds, Apple M1 Pro) |
+| 1,000 / 2,000 guests | median 667 ms / 2,996 ms, all plans complete and valid |
 | Accessible aisle at an occupied table blocked | **3** guests moved, vs **105** with the original repair and **400** with a fresh re-solve |
 | 7 wedding-day incidents (late family, cancellations, heater failure, table closed…) | 0–9 guests moved (97.8–100% kept their table) vs 380–418 for a fresh re-solve |
 
@@ -75,7 +77,7 @@ flowchart LR
 - **Bedrock** receives **only the planner's wish text**, never the guest list. Names are matched in the browser and every rule needs approval. IAM is scoped to the Nova Lite inference profile.
 - **Same code everywhere.** Solver, validator and operations live in `shared/` and run in Lambda and in the browser. The app's **local demo mode** runs everything in the browser, and the status badge says so. It never claims AWS unless a cloud call actually succeeded.
 
-**Deployment status:** the backend definition synthesizes offline. **It has not been deployed yet.** Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and record evidence before claiming cloud results.
+**Deployment status:** live on AWS Amplify Hosting in `us-east-1` at https://main.d1bmjl27zv34cs.amplifyapp.com/, with the Gen 2 backend configured. The public guest lookup answers through AppSync. The signed-in path (Cognito accounts, DynamoDB saves, the solve Lambda and Bedrock) is deployed but has not been checked end to end yet; the checklist is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Run locally
 ```bash
@@ -87,8 +89,8 @@ npm run dev        # http://localhost:5173 → "Try a sample wedding"
 ### Tests
 ```bash
 npm run typecheck
-npm test                     # original regression suite + 83 Vitest tests
-npx playwright install chromium && npm run build && npm run test:e2e   # 13 end-to-end tests
+npm test                     # original regression suite + 123 Vitest tests
+npx playwright install chromium && npm run build && npm run test:e2e   # 15 end-to-end tests
 npm run benchmark            # writes docs/BENCHMARKS.md
 ```
 
@@ -100,16 +102,17 @@ name,family,side,tags,rsvp
 Example Elder,Sharma (Delhi),bride,elder,yes
 Example Wheelchair User,Sharma (Delhi),bride,elder;wheelchair,yes
 ```
-An optional `id` column keeps ids stable. Without it, ids come from name + family, so re-importing keeps existing seats.
+Commas, semicolons or tabs can separate the columns. An optional `id` column keeps ids stable. Without it, ids come from name + family, so re-importing keeps existing seats.
 
 ## Limitations (honest)
 - **Comfort zones are estimates** from heater and entrance geometry. Walk the venue.
 - **Accessibility depends on a person verifying the route.** The software only enforces what you mark as verified.
 - The optimizer is a **heuristic**: it cannot prove that no plan exists unless a precheck proves it, and the report says which case applies.
-- The offline parser understands English and romanised Hindi (Hinglish) for four rule types. Devanagari and other phrasing need Bedrock, which has not yet been verified on AWS.
-- "Maximum comfort" repairs can move many guests. The recommender prefers minimum disruption unless comfort gains justify the moves.
-- In local demo mode, guest links work only in the browser that created them.
-- Not yet done: AWS deployment and cloud evidence, a real-user test session, CloudWatch alarms and throttling, and drag-and-drop for individual guests.
+- The built-in reader understands English, romanised Hindi (Hinglish) and common Hindi-script wording for four rule types. It does not transliterate names: a name typed in Hindi script matches only a guest list in Hindi script. Other phrasing needs Bedrock (signed in).
+- "Maximum comfort" repairs warm more elders but can split a few families. The screen states the trade-off, and minimum disruption is recommended unless the gains justify the moves.
+- Guest links made without signing in work only in the browser that created them. Sign in before sending links to guests.
+- Your own weddings are not saved without signing in unless you choose to keep them in the browser. Weddings made without signing in are not copied to AWS when you sign in.
+- Not yet done: an end-to-end check of the signed-in AWS path, a real-user test session, CloudWatch alarms and throttling, and drag-and-drop for individual guests.
 
 ## Known issues
 - `npm ci` fails lockfile validation inside the Amplify CLI dependency tree (`zod` / `@opentelemetry/core`), even with a fresh lockfile. Use `npm install`; CI does the same.

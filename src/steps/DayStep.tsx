@@ -262,7 +262,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
                 <input type="radio" name="repair" checked={choice === o.key} onChange={() => setChoice(o.key)} />
                 <span className="option-head">
                   <b>{o.label}</b>
-                  {plan.recommended === o.key && <span className="pill ok">Recommended</span>}
+                  {plan.publishable && plan.recommended === o.key && <span className="pill ok">Recommended</span>}
                   <StatusPill status={o.result.status} />
                 </span>
                 <span className="option-stats">
@@ -275,7 +275,7 @@ export function DayStep({ P, goPublish, back }: { P: Planner; goPublish: () => v
             ))}
           </div>
           <p className="small muted why">
-            <Icon name="info" size={14} /> {plan.identical ? 'Both strategies gave the same plan. ' : ''}Why recommended: {plan.why}
+            <Icon name="info" size={14} /> {plan.publishable && !plan.identical ? 'Why recommended: ' : ''}{plan.why}
           </p>
 
           {chosen.result.report.unseated.length > 0 && (

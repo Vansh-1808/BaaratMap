@@ -110,7 +110,7 @@ const md = [
   '|---|---:|---:|---:|---:|---|---:|',
   ...reps.map((r) => `| ${r.incident} | ${r.minDisruptionMoved} | ${r.maxComfortMoved} | ${r.freshMoved} | ${r.retention} | ${r.status} | ${r.ms} |`),
   '',
-  '## Baseline (before this upgrade), same machine',
+  '## Baseline (v1 solver, measured earlier on a Linux machine)',
   '',
   'From `docs/evidence/baseline-audit.txt` (v1 solver): an occupied accessible table losing access made the v1 repair move **105** guests (fresh solve 409);',
   'with no accessible tables v1 reported a misleading "hall is short on seats".',

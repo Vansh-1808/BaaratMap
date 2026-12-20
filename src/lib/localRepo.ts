@@ -41,7 +41,8 @@ export class LocalRepo extends MemoryRepo {
       /* corrupt or unavailable storage: start empty */
     }
   }
-  private persist() {
+  /** Write the weddings we may keep. Returns false when the browser refused (private mode, full). */
+  persist(): boolean {
     try {
       const keep = new Set([...this.events.values()].filter((e) => e.synthetic || persistOptIn.get()).map((e) => e.id));
       localStorage.setItem(
@@ -52,8 +53,9 @@ export class LocalRepo extends MemoryRepo {
           invitations: [...this.invitations.values()].filter((i) => keep.has(i.eventId)),
         }),
       );
+      return true;
     } catch {
-      /* quota or private mode: keep working in memory */
+      return false; // quota or private mode: keep working in memory
     }
   }
   async putEvent(e: StoredEvent, r: number | null) {

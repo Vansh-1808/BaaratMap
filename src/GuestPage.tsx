@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { GuestViewData } from '../shared/invite';
-import { cloudConfigured } from './lib/cloud';
-import { cloudBackend, localBackend } from './lib/backend';
+import { lookupInvitation } from './lib/backend';
 import { Icon } from './components/Icon';
 
 /**
@@ -19,7 +18,7 @@ export function GuestPage({ token }: { token: string }) {
     document.title = 'Your table';
     void (async () => {
       try {
-        const r = await (cloudConfigured ? cloudBackend : localBackend).guestLookup(token);
+        const r = await lookupInvitation(token);
         if (!alive) return;
         if (r.ok) setState({ loading: false, data: r.data });
         else setState({ loading: false, error: r.error });
@@ -55,7 +54,7 @@ export function GuestPage({ token }: { token: string }) {
           <>
             <h1>We couldn't open this invitation</h1>
             <p>{msg[state.error] ?? msg.invalid}</p>
-            {!cloudConfigured && <p className="small muted">(Local demo: guest links only open in the browser where they were created.)</p>}
+            {state.error === 'invalid' && <p className="small muted">Hosts: a link created without signing in only opens in the browser that created it.</p>}
           </>
         )}
         {state.data && <GuestCard d={state.data} />}

@@ -112,7 +112,7 @@ export function GuestsStep({ P, next }: { P: Planner; next: () => void }) {
         <Empty>
           <Icon name="users" size={28} />
           <h2>No guests yet</h2>
-          <p>Import a CSV with columns <code>name, family, side, tags, rsvp</code>, or add guests one by one.</p>
+          <p>Import a CSV with columns <code>name, family, side, tags, rsvp</code>, or add guests one by one. From Excel or Google Sheets, save the sheet as CSV first.</p>
           <div className="row center">
             <button type="button" className="primary" onClick={() => fileRef.current?.click()}><Icon name="upload" /> Import CSV</button>
             <button type="button" className="secondary" onClick={() => download('guest-template.csv', CSV_TEMPLATE, 'text/csv')}><Icon name="download" /> Download template</button>

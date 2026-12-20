@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon';
 import { StepHeader, StepFooter, Section } from '../components/Layout';
 import { FloorPlan } from '../components/FloorPlan';
 import { download } from '../lib/download';
+import { persistOptIn } from '../lib/localRepo';
 import { occupancyOf } from './SeatingStep';
 
 export const inviteUrl = (token: string) => `${location.origin}${location.pathname}#/invite/${token}`;
@@ -132,7 +133,7 @@ export function PublishStep({ P, next, back }: { P: Planner; next: () => void; b
           <>
             <p className="small">
               Each household gets a private link that shows only their own table. Links are shown once — print or send them now. Creating new links turns off the old ones.
-              {P.backend.mode === 'local' && <span className="warn-text"> Local demo: links open only in this browser.</span>}
+              {P.backend.mode === 'local' && <span className="warn-text"> Local demo: links open only in this browser{!ev.synthetic && !persistOptIn.get() ? ', and only while this wedding is kept in it' : ''}. To send links to guests, sign in to AWS and publish from there.</span>}
             </p>
             <div className="row">
               <button

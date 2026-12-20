@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Planner } from '../lib/usePlanner';
 import { emptyEventArgs, sampleEventArgs } from '../lib/sample';
 import { clearLocalData, persistOptIn } from '../lib/localRepo';
+import { keepOwnWeddings } from '../lib/backend';
 import { cloudConfigured } from '../lib/cloud';
 import { Icon } from '../components/Icon';
 import { HeroVenue } from '../landing/HeroVenue';
@@ -118,7 +119,7 @@ export function WelcomeStep({ P, user, onStart, onSignIn }: { P: Planner; user: 
                   Start planning <Icon name="arrowRight" size={16} />
                 </button>
               </div>
-              <p className="plan-hint">Starts with an empty guest list and a sample lawn layout. Import your guests next.</p>
+              <p className="plan-hint">Starts with an empty guest list and a sample lawn layout. Import your guests next.{local && !optIn ? ' It is not saved until you choose to keep it in this browser.' : ''}</p>
             </form>
             <ul className="hero-proof" aria-label="Highlights">
               <li><Icon name="check" size={15} /> {BENCH.sampleGuests} guests seated, every test run valid</li>
@@ -263,8 +264,8 @@ export function WelcomeStep({ P, user, onStart, onSignIn }: { P: Planner; user: 
                   type="checkbox"
                   checked={optIn}
                   onChange={(e) => {
-                    persistOptIn.set(e.target.checked);
-                    setOptIn(e.target.checked);
+                    if (!keepOwnWeddings(e.target.checked)) P.toast('error', 'This browser would not save the setting.');
+                    setOptIn(persistOptIn.get());
                   }}
                 />
                 Keep my own weddings in this browser

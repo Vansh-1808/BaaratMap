@@ -1,5 +1,7 @@
 # Shaadi Seating Solver — competition write-up
 
+**Live:** https://main.d1bmjl27zv34cs.amplifyapp.com/ · **Code:** https://github.com/Vansh-1808/BaaratMap
+
 ## Idea and impact
 Indian winter weddings seat hundreds of guests on lawns and in tents where the cold is real. Grandparents end up by the gate, a wheelchair is squeezed between chairs with no route, and two uncles who don't speak share a table. Then RSVPs change on the day and the chart is redone by hand, or a tool reshuffles everyone and the printed chart and place cards become useless.
 
@@ -16,7 +18,7 @@ Shaadi Seating Solver keeps the people most at risk (elderly and wheelchair user
   - **parse-rules**: calls **Amazon Bedrock (Nova Lite)**
 - **Bedrock** sees only the planner's own wish text, never the guest list. IAM is scoped to the Nova Lite inference profile.
 - Structured **CloudWatch** logs carry counts and timings, with no names, rule text or tokens.
-- **Honest status:** the full backend synthesizes (CDK), but we had not deployed it at the time of writing. The app shows "AWS ✓" only after a real cloud call succeeds; otherwise it labels browser execution as such.
+- **Status:** the site is live on Amplify Hosting in `us-east-1` with the Gen 2 backend, and the public guest lookup answers through AppSync. The signed-in path (Cognito, DynamoDB, the solve Lambda, Bedrock) is deployed but not yet checked end to end. The app shows "AWS ✓" only after a real cloud call succeeds; otherwise it labels browser execution as such.
 
 ## Design and usability
 - A six-step guided flow and one-click **sample wedding**.
@@ -31,14 +33,17 @@ Shaadi Seating Solver keeps the people most at risk (elderly and wheelchair user
 - **Independent validator:** every plan, including manual edits and plans sent by clients, is checked by code separate from the optimizer. Only complete, current, valid plans publish.
 - **Explicit statuses:** complete / incomplete / no plan / invalid / timeout. Unseated guests carry a **proven** or **heuristic** reason.
 - **Measured** on synthetic fixtures (local machine, not AWS):
-  - the 428-guest sample: 428/428 seated, median 0.65 s
-  - 1,000 guests: median 0.87 s
+  - the 428-guest sample: 428/428 seated, median 0.49 s
+  - 1,000 guests: median 0.67 s
   - blocked accessible aisle: **3 moves vs 105** for the original repair and **400** for a fresh re-solve
   - seven wedding-day incidents: **0–9 moves** (97.8–100% kept their table) vs 380–418 for a re-solve
-- **Tests:** 83 unit/integration tests, the original regression suite and 13 end-to-end browser tests pass. They cover owner isolation, publish protection, stale-plan blocking, token scoping, CSV injection, Hinglish rules and the full sample → publish → QR → emergency → republish journey.
+- **Tests:** 123 unit/integration tests, the original regression suite and 15 end-to-end browser tests pass. They cover owner isolation, publish protection, stale-plan blocking, token scoping, CSV injection, Hinglish rules and the full sample → publish → QR → emergency → republish journey.
+
+## AI coding tools
+Claude Code (Anthropic) was used to write, test and review code. At run time the app uses Amazon Bedrock (Nova Lite) to read seating wishes; every rule it drafts needs the planner's approval.
 
 ## Limitations
-Comfort is an estimate, not a temperature. Accessibility is only as good as the on-site verification. The heuristic cannot prove infeasibility except through prechecks. Cloud behaviour still needs verifying on a deployed sandbox, and no real-user feedback has been collected yet.
+Comfort is an estimate, not a temperature. Accessibility is only as good as the on-site verification. The heuristic cannot prove infeasibility except through prechecks. The signed-in cloud path still needs an end-to-end check, and no real-user feedback has been collected yet.
 
 ## What's next
-Deploy and verify on AWS, sessions with 2–3 real planners, CloudWatch alarms and throttling, drag-and-drop guest moves, and weather-informed exposure.
+An end-to-end check of the signed-in AWS path, sessions with 2–3 real planners, CloudWatch alarms and throttling, drag-and-drop guest moves, and weather-informed exposure.
